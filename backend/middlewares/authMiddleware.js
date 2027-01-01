@@ -24,6 +24,10 @@ const protect = async (req, res, next) => {
             return res.status(401).json({ message: 'Not authorized, user not found' });
         }
 
+        if (user.passwordChangedAt && decoded.iat * 1000 < user.passwordChangedAt.getTime()) {
+            return res.status(401).json({ message: 'Not authorized, password changed' });
+        }
+
         console.log('User found:', { id: user._id, email: user.email });
         req.user = user; // This will have _id field
         next();

@@ -16,8 +16,35 @@ const userSchema = new mongoose.Schema({
     password: {
         type: String,
         required: true,
-        minlength: 6,
+        minlength: 12,
         select: false, // do not return password field by default
+    },
+    resetPasswordTokenHash: { type: String, select: false },
+    resetPasswordExpires: { type: Date, select: false },
+    passwordChangedAt: { type: Date, default: null },
+    googleId: { type: String, sparse: true, unique: true },
+    authProviders: {
+        type: [String],
+        default: [],
+        enum: ['password', 'google']
+    },
+    plan: {
+        type: String,
+        enum: ['free', 'pro', 'business'],
+        default: 'free',
+    },
+    subscriptionStatus: {
+        type: String,
+        default: null,
+    },
+    stripeCustomerId: {
+        type: String,
+        default: null,
+    },
+    usage: {
+        month: { type: String, default: '' },
+        invoices: { type: Number, default: 0 },
+        aiCalls: { type: Number, default: 0 },
     },
     businessName: {
         type: String,
