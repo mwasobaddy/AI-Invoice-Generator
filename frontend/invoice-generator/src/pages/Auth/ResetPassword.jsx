@@ -48,7 +48,10 @@ const ResetPassword = () => {
   useNoReferrer();
   const location = useLocation();
   const navigate = useNavigate();
-  const token = extractResetToken(location.hash || window.location.hash, location.search || window.location.search);
+  const token = extractResetToken(
+    location.hash || (typeof window !== 'undefined' ? window.location.hash : ''),
+    location.search || (typeof window !== 'undefined' ? window.location.search : '')
+  );
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

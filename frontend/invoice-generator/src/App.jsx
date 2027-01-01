@@ -28,12 +28,12 @@ import ClientDetailPage from './pages/Clients/ClientDetailPage';
 import RecurringPage from './pages/Recurring/RecurringPage';
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext';
+import { PageMeta } from './hooks/usePageMeta';
 
-const App = () => {
-  return (
-    <AuthProvider>
-      <Router>
-        <Routes>
+export const AppRoutes = () => (
+  <>
+    <PageMeta />
+    <Routes>
           {/* Public Routes */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth/signup" element={<SignUp />} />
@@ -70,9 +70,16 @@ const App = () => {
 
           {/* Catch all Routes */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Router>
-      <Toaster 
+    </Routes>
+  </>
+);
+
+const App = () => (
+  <AuthProvider>
+    <Router>
+      <AppRoutes />
+    </Router>
+    <Toaster 
         toastOptions={{
           className: '',
           style: {
@@ -98,9 +105,7 @@ const App = () => {
           },
         }}
       />
-
-    </AuthProvider>
-  )
-}
+  </AuthProvider>
+);
 
 export default App

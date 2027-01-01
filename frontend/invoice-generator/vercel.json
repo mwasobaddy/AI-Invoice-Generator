@@ -1,8 +1,30 @@
 {
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/pricing", "destination": "/index.html" },
+    { "source": "/about", "destination": "/index.html" },
+    { "source": "/privacy", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/index.html" },
+    { "source": "/contact", "destination": "/index.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/signup", "destination": "/index.html" },
+    { "source": "/forgot-password", "destination": "/index.html" },
+    { "source": "/reset-password", "destination": "/index.html" },
+    { "source": "/auth/login", "destination": "/index.html" },
+    { "source": "/auth/signup", "destination": "/index.html" },
+    { "source": "/auth/forgot-password", "destination": "/index.html" },
+    { "source": "/auth/reset-password", "destination": "/index.html" },
+    { "source": "/auth/google-callback", "destination": "/index.html" },
+    { "source": "/share/:id/:token", "destination": "/index.html" },
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/invoices", "destination": "/index.html" },
+    { "source": "/invoices/new", "destination": "/index.html" },
+    { "source": "/invoices/edit/:invoiceId", "destination": "/index.html" },
+    { "source": "/invoices/:id", "destination": "/index.html" },
+    { "source": "/clients", "destination": "/index.html" },
+    { "source": "/clients/:id", "destination": "/index.html" },
+    { "source": "/recurring", "destination": "/index.html" },
+    { "source": "/profile", "destination": "/index.html" },
+    { "source": "/billing", "destination": "/index.html" }
   ]
 }
