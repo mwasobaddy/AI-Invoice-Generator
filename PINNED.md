@@ -34,3 +34,5 @@
 - Fixed all 7 gates in order: explicit Vercel rewrites (unknown URLs now 404), prerendered static HTML for 6 indexable routes + 5 `noindex` auth routes, unique title/description/canonical/OG/JSON-LD in initial HTML, `robots.txt` + `sitemap.xml` in `public/`.
 - Build runs `node scripts/prerender.mjs` (Vite client + SSR render via `src/entry-server.jsx` + `AppRoutes`); route metadata lives in `src/utils/seoMeta.js`.
 - `noindex` on `/auth/*` is intentional; those are excluded utility pages, not SEO defects.
+- Content accuracy pass (commit `2074f92`): removed false "14-day trial" / fabricated testimonials / "thousands of small businesses"; added 7 unique prerendered feature pages (`/features/*`), internal links, sitemap entries, and per-page metadata. Build + live audits now cover **16 pages at 100/100**.
+- Still on our plate for ranking (not technical): Search Console verification + sitemap submission + URL Inspection on key pages; real testimonials/case studies; original guides/content; backlinks; custom domain; Stripe keys.
