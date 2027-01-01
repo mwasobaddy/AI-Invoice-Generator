@@ -1,2 +1,6 @@
 config.bat
 node_modules
+atlas-credentials.env
+ai-invoice-generator.env
+client_secret_*.json
+.env
