@@ -1,0 +1,28 @@
+# Pinned Notes
+
+## Billing / testing reminder (2027-01-01)
+
+> Free limits are already active now, so if you're testing the app yourself and hit the 5-invoice or 3-AI cap, tell me and I'll put your account on Pro temporarily (or we can activate Stripe test mode).
+
+- **Free plan:** 5 invoices/month, 3 AI requests/month, "Created with AI Invoice App" branding.
+- **Pro ($9/mo):** unlimited invoices, 100 AI requests/month, no branding.
+- **Business ($29/mo):** unlimited invoices + AI, no branding.
+- **Stripe activation pending:** need `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID`, `STRIPE_BUSINESS_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` in Vercel; webhook endpoint `https://ai-invoice-generator-backend.vercel.app/api/billing/webhook`.
+- **Manual override today:** update the user's `plan` field in MongoDB (`free` → `pro`) via the MongoDB MCP, or use the admin plan-override endpoint when built.
+
+## Feature batch roadmap (implemented individually, no subagents)
+
+- **Batch 6 — Automated overdue reminders** (DONE, commit `c502992`): daily cron (combined with existing `/api/keepalive` to stay within Hobby's 1 cron/day limit) sends branded reminder emails with share links for unpaid past-due invoices on Pro/Business; 3-day dedupe (max 50/run); manual "Send reminder" button for all plans; tracks `lastReminderSentAt` + `reminderCount`.
+  - `CRON_SECRET` is set in Vercel (Vercel Cron sends `Authorization: Bearer <CRON_SECRET>` to `/api/keepalive`; non-matching calls get 401). Keepalive never fails because of reminder errors.
+  - Free reminders include "Created with AI Invoice App" branding; Pro/Business reminders are unbranded.
+- **Batch 7 — Branded PDF download** (DONE, commit `d21f4c6`): real PDF (`jspdf` + `jspdf-autotable`, lazy-loaded chunk) with `public/logo.webp`, business details, line items, totals, notes, share link; "Created with AI Invoice App" footer only when `showBranding !== false` (Free). Available on InvoiceDetail, AllInvoices row action, and the public ShareInvoicePage. `getInvoices` and `getInvoiceById` now return `showBranding`.
+- **Batch 8 — Client directory** (DONE, commit `81d7e95`): `Client` model with per-user unique email index, `/api/clients` CRUD + `/:id/invoices`, auto-save client when creating an invoice with a client email, `/clients` + `/clients/:id` pages, sidebar nav, and "Fill from saved client" autofill on CreateInvoice. Deleting a client does not alter existing invoices (they keep their embedded billingTo snapshot).
+- **Batch 9 — Recurring invoices** (DONE, commits `440daf8` + fallback fix): `RecurringInvoice` templates (weekly/monthly/quarterly) with auto-email via shared `sendInvoiceEmail`; processed by the single daily `/api/keepalive` cron (Hobby 1 cron/day). Plan limits: Free 1 active schedule, Pro 5, Business unlimited. Deleting a schedule never deletes generated invoices.
+  - Important: generated invoices fall back to owner profile / `'My Business'` / `'Business address not set'` when the business profile is incomplete, otherwise Mongoose `billingFrom` validation rejects generation.
+- **Batch 10 — Stripe payment links**: public `POST /api/invoices/share/:id/:token/pay` creates a Stripe Checkout payment session; `checkout.session.completed` with `mode: 'payment'` marks the invoice paid (`status: 'paid'`, `paidAt`, `stripeCheckoutSessionId`) and emails a receipt to client + notification to owner. `GET /api/invoices/share/:id/:token` returns `paymentEnabled` so the "Pay <amount>" button appears only once `STRIPE_SECRET_KEY` is configured. Subscription webhook logic is untouched for `mode: 'subscription'`. No new webhook event needed — `checkout.session.completed` already covers both modes.
+
+## Working rules
+
+- Implement one batch at a time directly (no subagent delegation).
+- Add important decisions/caveats to this file as we go.
+- Deploy backend + frontend to Vercel and verify end-to-end after each batch.
