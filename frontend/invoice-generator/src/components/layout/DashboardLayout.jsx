@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Menu, X, LogOut } from 'lucide-react';
+import { Menu, X, LogOut, Sparkles } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { NAVIGATION_MENU } from '../../utils/data';
 import PropfileDropdown from './ProfileDropdown';
 
 
-const DashboardLayout = ({ children, activeMenu }) => {
+const DashboardLayout = ({ children }) => {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -15,6 +15,8 @@ const DashboardLayout = ({ children, activeMenu }) => {
     const [activeNavItem, setActiveNavItem] = useState('');
     const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
+    const isFreePlan = !user?.plan || String(user.plan).toLowerCase() === 'free';
+    const planLabel = `${String(user?.plan || 'free').charAt(0).toUpperCase()}${String(user?.plan || 'free').slice(1).toLowerCase()} plan`;
 
     // Function to determine active menu item from current path
     const getActiveMenuFromPath = (pathname) => {
@@ -24,6 +26,8 @@ const DashboardLayout = ({ children, activeMenu }) => {
         // Handle specific routes
         if (path === '' || path === 'dashboard') return 'dashboard';
         if (path.startsWith('invoices')) return 'invoices';
+        if (path.startsWith('clients')) return 'clients';
+        if (path.startsWith('recurring')) return 'recurring';
         if (path === 'profile') return 'profile';
         
         // Default fallback
@@ -65,8 +69,6 @@ const DashboardLayout = ({ children, activeMenu }) => {
     const toggleSidebar = () => {
         setIsSidebarOpen(!isSidebarOpen);
     };
-
-    const sidebarCollapsed = !isMobile && false; // Implement collapse logic if needed
 
     return (
         <div className="flex min-h-screen h-screen bg-gray-50">
@@ -146,6 +148,26 @@ const DashboardLayout = ({ children, activeMenu }) => {
                     </div>
 
                     <div className="flex items-center space-x-3">
+                        <Link
+                            to="/billing"
+                            title="View billing and usage"
+                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                                isFreePlan
+                                    ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                    : 'bg-[#FF9324]/15 text-blue-950 hover:bg-[#FF9324]/25'
+                            }`}
+                        >
+                            <Sparkles className="w-3.5 h-3.5 text-[#FF9324]" />
+                            {planLabel}
+                        </Link>
+                        {isFreePlan && (
+                            <Link
+                                to="/pricing"
+                                className="inline-flex items-center rounded-full bg-[#FF9324] px-3.5 py-1 text-xs font-bold text-blue-950 shadow-sm transition-colors hover:bg-[#e8851c]"
+                            >
+                                Upgrade
+                            </Link>
+                        )}
                         {/* Profile Dropdown */}
                         <PropfileDropdown
                             isOpen={profileDropdownOpen}

@@ -3,7 +3,7 @@ import DashboardLayout from '../layout/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
 
 const ProtectedRoute = ({ children }) => {
-  const { isAuthenticated, loading, isProfileComplete } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -11,12 +11,10 @@ const ProtectedRoute = ({ children }) => {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
-
-  // Check if profile is complete, but allow access to profile page itself
-  if (!isProfileComplete() && location.pathname !== '/profile') {
-    return <Navigate to="/profile" replace />;
+    try {
+      sessionStorage.setItem('authReturnTo', `${location.pathname}${location.search}${location.hash}`);
+    } catch { /* ignore */ }
+    return <Navigate to="/auth/login" replace state={{ from: location }} />;
   }
 
   return (

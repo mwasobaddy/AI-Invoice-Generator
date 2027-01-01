@@ -1,6 +1,6 @@
 import React from 'react'
 
-const TextareaField = ({ icon: Icon, label, name, error, fieldErrors, touched, ...props }) => {
+const TextareaField = ({ icon: Icon, label, name, fieldErrors, touched, ...props }) => {
   const hasError = fieldErrors && touched && fieldErrors[name] && touched[name];
   return (
     <div>

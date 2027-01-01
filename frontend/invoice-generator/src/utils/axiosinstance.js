@@ -30,20 +30,25 @@ axiosInstance.interceptors.response.use(
         return response;
     },
     (error) => {
+        // Cancellation from navigation or unmount is expected; stay silent.
+        if (error.code === 'ERR_CANCELED' || axios.isCancel(error)) {
+            return Promise.reject(error);
+        }
+
         // Handle 401 Unauthorized errors (session expired)
-        if (error.response && error.response.status === 401) {
+        if (error.response && error.response.status === 401 && !error.config?.skipAuthRedirect) {
             // Clear authentication data
             localStorage.removeItem('token');
             localStorage.removeItem('refreshToken');
             localStorage.removeItem('user');
             
             // Show error toast and redirect to login
-            if (window.location.pathname !== '/login') {
+            if (window.location.pathname !== '/auth/login') {
                 // Import toast dynamically to avoid circular imports
                 import('react-hot-toast').then(({ toast }) => {
                     toast.error('Your session has expired. Please login again.');
                 });
-                window.location.href = '/login';
+                window.location.href = '/auth/login';
             }
             return Promise.reject(error);
         }

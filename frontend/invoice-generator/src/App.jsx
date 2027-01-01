@@ -8,11 +8,24 @@ import {Toaster} from 'react-hot-toast';
 import LandingPage from './pages/LandingPage/LandingPage';
 import SignUp from './pages/Auth/SignUp';
 import Login from './pages/Auth/Login';
+import ForgotPassword from './pages/Auth/ForgotPassword';
+import ResetPassword from './pages/Auth/ResetPassword';
+import GoogleCallback from './pages/Auth/GoogleCallback';
+import ShareInvoicePage from './pages/Share/ShareInvoicePage';
+import Privacy from './pages/Legal/Privacy';
+import Terms from './pages/Legal/Terms';
+import About from './pages/Legal/About';
+import Contact from './pages/Legal/Contact';
 import Dashboard from './pages/Dashboard/Dashboard';
 import AllInvoices from './pages/Invoices/AllInvoices';
 import CreateInvoice from './pages/Invoices/CreateInvoice';
 import InvoiceDetail from './pages/Invoices/InvoiceDetail';
 import ProfilePage from './pages/Profile/ProfilePage';
+import PricingPage from './pages/Pricing/PricingPage';
+import BillingPage from './pages/Billing/BillingPage';
+import ClientsPage from './pages/Clients/ClientsPage';
+import ClientDetailPage from './pages/Clients/ClientDetailPage';
+import RecurringPage from './pages/Recurring/RecurringPage';
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext';
 
@@ -23,8 +36,23 @@ const App = () => {
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<LandingPage />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="/login" element={<Login />} />
+          <Route path="/auth/signup" element={<SignUp />} />
+          <Route path="/auth/login" element={<Login />} />
+          <Route path="/auth/forgot-password" element={<ForgotPassword />} />
+          <Route path="/auth/reset-password" element={<ResetPassword />} />
+          <Route path="/auth/google-callback" element={<GoogleCallback />} />
+          <Route path="/share/:id/:token" element={<ShareInvoicePage />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/pricing" element={<PricingPage />} />
+
+          {/* Legacy auth URL redirects */}
+          <Route path="/signup" element={<Navigate to="/auth/signup" replace />} />
+          <Route path="/login" element={<Navigate to="/auth/login" replace />} />
+          <Route path="/forgot-password" element={<Navigate to="/auth/forgot-password" replace />} />
+          <Route path="/reset-password" element={<Navigate to="/auth/reset-password" replace />} />
 
           {/* Protected Routes */}
           <Route path="/" element={<ProtectedRoute />}>
@@ -34,6 +62,10 @@ const App = () => {
             <Route path="invoices/edit/:invoiceId" element={<CreateInvoice />} />
             <Route path="invoices/:id" element={<InvoiceDetail />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="billing" element={<BillingPage />} />
+            <Route path="clients" element={<ClientsPage />} />
+            <Route path="clients/:id" element={<ClientDetailPage />} />
+            <Route path="recurring" element={<RecurringPage />} />
           </Route>
 
           {/* Catch all Routes */}

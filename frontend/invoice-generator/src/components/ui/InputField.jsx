@@ -1,6 +1,6 @@
 import React from 'react'
 
-const InputField = ({ icon: Icon, label, name, inputClassName, error, fieldErrors, touched, ...props }) => {
+const InputField = ({ icon: Icon, label, name, inputClassName, fieldErrors, touched, ...props }) => {
   const hasError = fieldErrors && touched && fieldErrors[name] && touched[name];
   return (
     <div>

@@ -60,13 +60,13 @@ const Header = () => {
                     {!isAuthenticated ? (
                         <>
                             <Link
-                                to="/login"
+                                to="/auth/login"
                                 className='text-black hover:text-gray-900 font-medium transition-colors duration-200'
                             >
                                 Login
                             </Link>
                             <Link
-                                to="/signup"
+                                to="/auth/signup"
                                 className='bg-gradient-to-r from-blue-950 to-blue-900 hover:bg-gray-800 text-white px-6 py-2.5 rounded-lg font-medium transition-all duration-200 hover:scale-105 hover:shadow-lg'
                             >
                                 Sign Up
@@ -123,10 +123,10 @@ const Header = () => {
                 <div className='border-t border-gray-200'>
                     {!isAuthenticated ? (
                         <>
-                            <Link to="/login" className='block px-4 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-50 font-medium transition-all duration-200' onClick={() => setIsMenuOpen(false)}>
+                            <Link to="/auth/login" className='block px-4 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-50 font-medium transition-all duration-200' onClick={() => setIsMenuOpen(false)}>
                                 Login
                             </Link>
-                            <Link to="/signup" className='block w-full text-left bg-gray-900 hover:bg-gray-800 text-white px-4 py-3 rounded-lg font-medium transition-all duration-200' onClick={() => setIsMenuOpen(false)}>
+                            <Link to="/auth/signup" className='block w-full text-left bg-gray-900 hover:bg-gray-800 text-white px-4 py-3 rounded-lg font-medium transition-all duration-200' onClick={() => setIsMenuOpen(false)}>
                                 Sign Up
                             </Link>
                         </>

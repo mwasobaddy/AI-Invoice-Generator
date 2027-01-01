@@ -1,9 +1,12 @@
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://ai-invoice-generator-backend.onrender.com';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://ai-invoice-generator-backend.vercel.app';
 
 export const API_PATHS = {
     AUTH: {
         REGISTER: `api/auth/register`,
         LOGIN: `api/auth/login`,
+        GOOGLE: `api/auth/google`,
+        FORGOT_PASSWORD: `api/auth/forgot-password`,
+        RESET_PASSWORD: `api/auth/reset-password`,
         GET_PROFILE: `api/auth/me`,
         UPDATE_PROFILE: `api/auth/me`,   
     },
@@ -13,10 +16,33 @@ export const API_PATHS = {
         GET_INVOICES_BY_ID: (id) => `api/invoices/${id}`,
         UPDATE_INVOICE: (id) => `api/invoices/${id}`,
         DELETE_INVOICE: (id) => `api/invoices/${id}`,
+        GET_SHARE_LINK: (id) => `api/invoices/share-link/${id}`,
+        SEND_EMAIL: (id) => `api/invoices/${id}/email`,
+        SEND_REMINDER: (id) => `api/invoices/${id}/remind`,
+        SHARE_INVOICE: (id, token) => `api/invoices/share/${id}/${token}`,
+        PAY_SHARED_INVOICE: (id, token) => `api/invoices/share/${id}/${token}/pay`,
     },
     AI: {
         PARSE_INVOICE_TEXT: `api/ai/parse-invoice`,
         GENERATE_REMINDER: `api/ai/generate-reminder`,
         GET_DASHBOARD_SUMMARY: `api/ai/dashboard-summary`,
+    },
+    BILLING: {
+        CHECKOUT: `api/billing/checkout`,
+        PORTAL: `api/billing/portal`,
+        ME: `api/billing/me`,
+    },
+    CLIENTS: {
+        GET_ALL: `api/clients`,
+        CREATE: `api/clients`,
+        UPDATE: (id) => `api/clients/${id}`,
+        DELETE: (id) => `api/clients/${id}`,
+        GET_INVOICES: (id) => `api/clients/${id}/invoices`,
+    },
+    RECURRING: {
+        GET_ALL: `api/recurring`,
+        CREATE: `api/recurring`,
+        UPDATE: (id) => `api/recurring/${id}`,
+        DELETE: (id) => `api/recurring/${id}`,
     }
 };

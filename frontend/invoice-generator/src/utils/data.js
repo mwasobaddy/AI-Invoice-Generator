@@ -1,5 +1,5 @@
 
-import { BarChart2 ,Sparkles, FileText, Mail, LayoutDashboard, Plus, Users } from 'lucide-react';
+import { BarChart2 ,Sparkles, FileText, Mail, LayoutDashboard, Plus, Users, RefreshCw } from 'lucide-react';
 
 export const FAQS = [
     {
@@ -80,5 +80,7 @@ export const NAVIGATION_MENU = [
     { id: 'dashboard', name: 'Dashboard', icon: LayoutDashboard },
     { id: 'invoices', name: 'Invoices', icon: FileText },
     { id: 'invoices/new', name: 'Create Invoice', icon: Plus },
+    { id: 'clients', name: 'Clients', icon: Users },
+    { id: 'recurring', name: 'Recurring', icon: RefreshCw },
     { id: 'profile', name: 'Profile', icon: Users },
 ];

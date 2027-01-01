@@ -21,7 +21,7 @@ const Hero = () => {
                                 Go to Dashboard
                             </Link>
                         ) : (
-                            <Link to="/signup" className="bg-gradient-to-r from-blue-950 to-blue-900 text-white px-8 py-4 rounded-xl font-bold hover-bg-blue-900 transition-all duration-200 hover:scale-105 hover:shadow-2xl transform">
+                            <Link to="/auth/signup" className="bg-gradient-to-r from-blue-950 to-blue-900 text-white px-8 py-4 rounded-xl font-bold hover-bg-blue-900 transition-all duration-200 hover:scale-105 hover:shadow-2xl transform">
                                 Get Started for Free
                             </Link>
                         )}

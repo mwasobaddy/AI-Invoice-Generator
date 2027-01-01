@@ -1,7 +1,10 @@
-import React, { createContext, useContext,useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import axiosInstance from '../utils/axiosinstance';
+import { API_PATHS } from '../utils/apiPaths';
 
 const AuthContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
     const context = useContext(AuthContext);
     if (!context) {
@@ -10,15 +13,84 @@ export const useAuth = () => {
     return context;
 };
 
+const clearStoredAuth = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+};
+
+const toUserObject = (data = {}) => ({
+    _id: data._id || data.id,
+    name: data.name,
+    email: data.email,
+    businessName: data.businessName || '',
+    businessAddress: data.businessAddress || '',
+    address: data.address || '',
+    phone: data.phone || '',
+    ...(data.plan ? { plan: data.plan } : {}),
+});
+
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [shouldRedirectAfterLogout, setShouldRedirectAfterLogout] = useState(false);
+    const didValidateSession = useRef(false);
+
+    const checkAuthStatus = useCallback(async () => {
+        const token = localStorage.getItem('token');
+        const storedUser = localStorage.getItem('user');
+
+        if (!token || !storedUser) {
+            if (token || storedUser) clearStoredAuth();
+            setUser(null);
+            setIsAuthenticated(false);
+            setLoading(false);
+            return;
+        }
+
+        let parsedUser;
+        try {
+            parsedUser = JSON.parse(storedUser);
+        } catch {
+            clearStoredAuth();
+            setUser(null);
+            setIsAuthenticated(false);
+            setLoading(false);
+            return;
+        }
+
+        // Make the cached session usable immediately, then validate the token.
+        setUser(parsedUser);
+        setIsAuthenticated(true);
+
+        try {
+            const resp = await axiosInstance.get(`/${API_PATHS.AUTH.GET_PROFILE}`, {
+                skipAuthRedirect: true,
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const freshUser = { ...parsedUser, ...toUserObject(resp.data || {}) };
+            localStorage.setItem('user', JSON.stringify(freshUser));
+            setUser(freshUser);
+            setIsAuthenticated(true);
+        } catch (error) {
+            // Only clear on an actual server rejection; a network outage keeps
+            // the cached session rather than signing the user out unexpectedly.
+            if (error?.response) {
+                clearStoredAuth();
+                setUser(null);
+                setIsAuthenticated(false);
+            }
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
+        if (didValidateSession.current) return;
+        didValidateSession.current = true;
         checkAuthStatus();
-    }, []);
+    }, [checkAuthStatus]);
 
     // Handle logout redirect
     useEffect(() => {
@@ -28,44 +100,18 @@ export const AuthProvider = ({ children }) => {
         }
     }, [shouldRedirectAfterLogout, isAuthenticated]);
 
-    const checkAuthStatus = async () => {
-        try {
-            const token = localStorage.getItem('token');
-            const userData = localStorage.getItem('user');
-            if (token && userData) {
-                setUser(JSON.parse(userData));
-                setIsAuthenticated(true);
-            } else {
-                setUser(null);
-                setIsAuthenticated(false);
-            }
-            
-        } catch (error) {
-            console.error("Failed to check auth status:", error);
-            logout();
-        } finally {
-            setLoading(false);
-        }
-    }
-
     const login = async (userData, token) => {
+        const normalizedUser = toUserObject(userData || {});
         localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(userData));
-        setUser(userData);
+        localStorage.setItem('user', JSON.stringify(normalizedUser));
+        setUser(normalizedUser);
         setIsAuthenticated(true);
     };
 
     const logout = () => {
-        // Clear authentication data
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
-
-        // Update state
+        clearStoredAuth();
         setUser(null);
         setIsAuthenticated(false);
-        
-        // Set flag to redirect after state update
         setShouldRedirectAfterLogout(true);
     };
 
