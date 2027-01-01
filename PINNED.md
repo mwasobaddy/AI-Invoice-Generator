@@ -26,3 +26,11 @@
 - Implement one batch at a time directly (no subagent delegation).
 - Add important decisions/caveats to this file as we go.
 - Deploy backend + frontend to Vercel and verify end-to-end after each batch.
+- Group related changes into logical commits (one commit per domain/batch, not many tiny commits).
+
+## SEO (user's `seo-build-audit` skill, commit `e3fad16`)
+
+- Local build audit and live site audit both score **100/100** (9 pages, 0 errors, 0 warnings, 3 intentional `page-excluded` infos).
+- Fixed all 7 gates in order: explicit Vercel rewrites (unknown URLs now 404), prerendered static HTML for 6 indexable routes + 5 `noindex` auth routes, unique title/description/canonical/OG/JSON-LD in initial HTML, `robots.txt` + `sitemap.xml` in `public/`.
+- Build runs `node scripts/prerender.mjs` (Vite client + SSR render via `src/entry-server.jsx` + `AppRoutes`); route metadata lives in `src/utils/seoMeta.js`.
+- `noindex` on `/auth/*` is intentional; those are excluded utility pages, not SEO defects.
