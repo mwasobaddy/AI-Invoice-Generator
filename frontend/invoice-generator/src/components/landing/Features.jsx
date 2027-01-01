@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { features } from '../../utils/data';
 
 const Features = () => {
@@ -18,9 +19,9 @@ const Features = () => {
 						</div>
 						<h3 className="text-lg font-bold text-gray-900 mb-2">{feature.title}</h3>
 						<p className="text-gray-500 mb-4 text-sm">{feature.description}</p>
-						<a href={feature.link} className="text-blue-900 font-semibold text-sm flex items-center gap-1 hover:underline">
+						<Link to={feature.link} className="text-blue-900 font-semibold text-sm flex items-center gap-1 hover:underline">
 							Learn More <span aria-hidden="true">→</span>
-						</a>
+						</Link>
 					</div>
 				))}
 			</div>

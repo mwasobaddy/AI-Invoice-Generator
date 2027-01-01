@@ -16,6 +16,7 @@ import Privacy from './pages/Legal/Privacy';
 import Terms from './pages/Legal/Terms';
 import About from './pages/Legal/About';
 import Contact from './pages/Legal/Contact';
+import FeaturePage from './pages/Features/FeaturePage';
 import Dashboard from './pages/Dashboard/Dashboard';
 import AllInvoices from './pages/Invoices/AllInvoices';
 import CreateInvoice from './pages/Invoices/CreateInvoice';
@@ -47,6 +48,7 @@ export const AppRoutes = () => (
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/features/:slug" element={<FeaturePage />} />
 
           {/* Legacy auth URL redirects */}
           <Route path="/signup" element={<Navigate to="/auth/signup" replace />} />

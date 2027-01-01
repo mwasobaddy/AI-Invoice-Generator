@@ -1,35 +1,44 @@
-import { TESTIMONIALS } from '../../utils/data';
-import { Quote } from 'lucide-react';
+import { ShieldCheck, Lock, FileCheck2, CreditCard } from 'lucide-react';
 
-const Testimonials = () => {
-	return (
-		<section className="w-full bg-white py-16 px-4" id="testimonials">
-			<div className="max-w-4xl mx-auto text-center mb-12">
-				<h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-4">What Our Customers Say</h2>
-				<p className="text-gray-500 text-lg">We are trusted by thousands of small businesses.</p>
-			</div>
-			<div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8">
-				{TESTIMONIALS.map((t, idx) => (
-					<div
-						key={idx}
-						className="bg-gray-50 rounded-2xl shadow-sm p-8 flex flex-col items-start relative hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
-					>
-						<div className="absolute -top-6 left-6 bg-blue-900 text-white w-10 h-10 flex items-center justify-center rounded-full text-xl font-bold shadow">
-                            <Quote className="w-5 h-5" />
-						</div>
-						<p className="text-gray-700 italic mb-8 mt-6">"{t.quote}"</p>
-						<div className="flex items-center gap-4 mt-auto">
-							<img src={t.avatar} alt={t.author} className="w-12 h-12 rounded-full bg-black object-cover" />
-							<div>
-								<div className="font-bold text-gray-900">{t.author}</div>
-								<div className="text-gray-500 text-sm">{t.title}</div>
-							</div>
-						</div>
-					</div>
-				))}
-			</div>
-		</section>
-	);
-};
+const PROOFS = [
+    {
+        icon: FileCheck2,
+        title: 'You stay in control',
+        text: 'AI drafts the fields; you review every line item, tax, and total before saving or sending.',
+    },
+    {
+        icon: ShieldCheck,
+        title: 'Private share links',
+        text: 'Each invoice gets a signed link so clients see only their own invoice — no account required.',
+    },
+    {
+        icon: CreditCard,
+        title: 'Secure payments',
+        text: 'Card payments are handled by Stripe Checkout; we never store card details.',
+    },
+    {
+        icon: Lock,
+        title: 'Your account, your data',
+        text: 'Google or email sign-in, hashed passwords, and per-user ownership checks on every invoice.',
+    },
+];
+
+const Testimonials = () => (
+    <section className="w-full bg-white py-16 px-4" id="why-us">
+        <div className="max-w-4xl mx-auto text-center mb-12">
+            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-4">Built for getting paid, not busywork</h2>
+            <p className="text-gray-500 text-lg">Practical safeguards and workflows for freelancers and small businesses.</p>
+        </div>
+        <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {PROOFS.map((item) => (
+                <div key={item.title} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
+                    <item.icon className="h-6 w-6 text-blue-900 mb-3" aria-hidden="true" />
+                    <h3 className="font-bold text-gray-900 mb-1.5">{item.title}</h3>
+                    <p className="text-sm text-slate-600 leading-relaxed">{item.text}</p>
+                </div>
+            ))}
+        </div>
+    </section>
+);
 
 export default Testimonials;

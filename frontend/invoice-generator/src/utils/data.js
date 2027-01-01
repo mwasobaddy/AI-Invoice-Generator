@@ -1,30 +1,29 @@
-
 import { BarChart2 ,Sparkles, FileText, Mail, LayoutDashboard, Plus, Users, RefreshCw } from 'lucide-react';
 
 export const FAQS = [
     {
-        question: "How does the AI invoice creation work?",
-        answer: "Simply paste any text that contains invoice details—like an email, a list of items, or a work summary—and our AI will instantly parse it to pre-fill a new invoice for you, saving you time and effort.",
+        question: 'How does AI invoice creation work?',
+        answer: 'Paste a short description, email, or receipt containing the client, items, quantities, and prices. Gemini extracts the details into a structured draft, which you can review and edit before saving. You always control the final numbers.',
     },
     {
-        question: "Is there a free trial available?",
-        answer: "Yes, you can try our platform for free for 14 days. If you want, we'll provide...",
+        question: 'Is there a free plan?',
+        answer: 'Yes. The Free plan includes 5 invoices and 3 AI requests per month, shareable invoice links, branded PDFs, and manual reminders. No credit card is required to start.',
     },
     {
-        question: "Can I change my plan later?",
-        answer: "Of course. Our pricing scales with your company. Chat to our friendly team to...",
+        question: 'What do Pro and Business include?',
+        answer: 'Pro ($9/month) adds unlimited invoices, 100 AI requests per month, 5 recurring schedules, automated overdue reminders, and removes our branding. Business ($29/month) adds unlimited AI requests and priority support.',
     },
     {
-        question: "What is your cancellation policy?",
-        answer: "We understand that things change. You can cancel your plan at any time and we...",
+        question: 'Can I cancel or change my plan later?',
+        answer: 'Yes. You can upgrade, switch plans, or cancel at any time from the Billing page using Stripe’s customer portal. Your existing invoices and client directory stay intact.',
     },
     {
-        question: "Can other info be added to an invoice?",
-        answer: "Yes, you can add notes, payment terms, and even attach files to your invoices.",
+        question: 'Can I add notes and payment terms to an invoice?',
+        answer: 'Yes. Every invoice supports notes, payment terms (Net 15, Net 30, Net 45, or Due on Receipt), line-item taxes, and custom due dates. File attachments are not supported.',
     },
     {
-        question: "How does billing work?",
-        answer: "Plans are per workspace, not per account. You can upgrade one workspace, and...",
+        question: 'How do clients receive and pay invoices?',
+        answer: 'You can email an invoice directly or copy a signed shareable link. Clients view and download a branded PDF without signing in, and can pay online by card through Stripe when enabled.',
     },
 ];
 
@@ -32,47 +31,44 @@ export const features = [
     {
         icon: Sparkles,
         title: 'AI Invoice Creation',
-        description: 'Paste any text, email, or receipt, and let our AI instantly generate a complete, professional invoice for you.',
-        link: '#',
-    },
-    {
-        icon: BarChart2,
-        title: 'AI-Powered Dashboard',
-        description: 'Get smart, actionable insights about your business finances, generated automatically by our AI analyst.',
-        link: '#',
-    },
-    {
-        icon: Mail,
-        title: 'Smart Reminders',
-        description: 'Automatically generate polite and effective payment reminder emails for overdue invoices with a single click.',
-        link: '#',
+        description: 'Paste plain text or an email and let AI pre-fill clients, line items, taxes, and totals in seconds.',
+        link: '/features/ai-invoice-parsing',
     },
     {
         icon: FileText,
-        title: 'Easy Invoice Management',
-        description: 'Easily manage all your invoices, track payments, and send reminders for overdue payments.',
-        link: '#',
-    },
-];
-
-export const TESTIMONIALS = [
-    {
-        quote: "This app saved me hours of work. I can now create and send invoices in minutes!",
-        author: "Jane Doe",
-        title: "Freelance Designer",
-        avatar: "https://placehold.co/100x100/000000/ffffff?text=JD",
+        title: 'Branded PDFs & Share Links',
+        description: 'Download a clean PDF with your logo and business details, or share a private invoice link clients can open without an account.',
+        link: '/features/pdf-and-sharing',
     },
     {
-        quote: "The best invoicing app I have ever used. Simple, intuitive, and powerful.",
-        author: "John Smith",
-        title: "Small Business Owner",
-        avatar: "https://placehold.co/100x100/000000/ffffff?text=JS",
+        icon: Mail,
+        title: 'Email & Online Payments',
+        description: 'Email invoices from your own address and let clients pay securely by card through Stripe Checkout.',
+        link: '/features/online-payments',
     },
     {
-        quote: "I love the dashboard and reporting features. It helps me keep track of my finances effortlessly.",
-        author: "Peter Jones",
-        title: "Consultant",
-        avatar: "https://placehold.co/100x100/000000/ffffff?text=PJ",
+        icon: BarChart2,
+        title: 'Automated Overdue Reminders',
+        description: 'Pro plans automatically email polite reminders for unpaid past-due invoices, with a 3-day cooldown to avoid spam.',
+        link: '/features/automated-reminders',
+    },
+    {
+        icon: RefreshCw,
+        title: 'Recurring Invoices',
+        description: 'Schedule weekly, monthly, or quarterly invoices that are generated and emailed automatically.',
+        link: '/features/recurring-invoices',
+    },
+    {
+        icon: Users,
+        title: 'Client Directory',
+        description: 'Save client details, autofill new invoices, and see billed totals and outstanding balances per client.',
+        link: '/features/client-directory',
+    },
+    {
+        icon: LayoutDashboard,
+        title: 'AI Dashboard Insights',
+        description: 'Get concise, actionable insights from your paid and unpaid invoices generated by AI.',
+        link: '/features/dashboard-insights',
     },
 ];
 

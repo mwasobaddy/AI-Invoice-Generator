@@ -2,6 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://ai-invoice-generator-ddxr.vercel.app/</loc></url>
   <url><loc>https://ai-invoice-generator-ddxr.vercel.app/pricing</loc></url>
+  <url><loc>https://ai-invoice-generator-ddxr.vercel.app/features/ai-invoice-parsing</loc></url>
+  <url><loc>https://ai-invoice-generator-ddxr.vercel.app/features/pdf-and-sharing</loc></url>
+  <url><loc>https://ai-invoice-generator-ddxr.vercel.app/features/online-payments</loc></url>
+  <url><loc>https://ai-invoice-generator-ddxr.vercel.app/features/automated-reminders</loc></url>
+  <url><loc>https://ai-invoice-generator-ddxr.vercel.app/features/recurring-invoices</loc></url>
+  <url><loc>https://ai-invoice-generator-ddxr.vercel.app/features/client-directory</loc></url>
+  <url><loc>https://ai-invoice-generator-ddxr.vercel.app/features/dashboard-insights</loc></url>
   <url><loc>https://ai-invoice-generator-ddxr.vercel.app/about</loc></url>
   <url><loc>https://ai-invoice-generator-ddxr.vercel.app/privacy</loc></url>
   <url><loc>https://ai-invoice-generator-ddxr.vercel.app/terms</loc></url>

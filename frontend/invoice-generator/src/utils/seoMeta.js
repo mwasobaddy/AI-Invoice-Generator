@@ -1,3 +1,5 @@
+import { FEATURE_PAGES } from './featurePages.js';
+
 export const SITE_URL = 'https://ai-invoice-generator-ddxr.vercel.app';
 export const SITE_NAME = 'AI Invoice Generator';
 
@@ -33,6 +35,12 @@ export const SEO_ROUTES = {
     description: 'Get in touch with the AI Invoice Generator team for support, billing, or questions.',
     canonical: `${SITE_URL}/contact`,
   },
+  ...Object.fromEntries(
+    Object.entries(FEATURE_PAGES).map(([route, page]) => [
+      route,
+      { title: page.title, description: page.description, canonical: `${SITE_URL}${route}` },
+    ])
+  ),
 };
 
 // Excluded (utility) routes: rendered into static HTML for status 200 and
