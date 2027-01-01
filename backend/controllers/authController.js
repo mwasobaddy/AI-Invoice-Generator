@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
-const { getUsage } = require('../middlewares/planLimits');
+const { getUsage, PLANS } = require('../middlewares/planLimits');
 
 // Helper: generate JWT
 const generateToken = (id) => {
@@ -81,6 +81,7 @@ exports.loginUser = async (req, res) => {
                 businessAddress: user.businessAddress || '',
                 address: user.address || '',
                 phone: user.phone || '',
+                logo: user.logo || null,
                 plan: user.plan || 'free',
                 usage: getUsage(user),
                 token: generateToken(user._id)
@@ -108,6 +109,7 @@ exports.getMe = async (req, res) => {
             businessAddress: user.businessAddress || '',
             address: user.address || '',
             phone: user.phone || '',
+            logo: user.logo || null,
             plan: user.plan || 'free',
             usage: getUsage(user)
         });
@@ -146,6 +148,7 @@ exports.updateUserProfile = async (req, res) => {
                 businessAddress: updatedUser.businessAddress || '',
                 address: updatedUser.address || '',
                 phone: updatedUser.phone || '',
+                logo: updatedUser.logo || null,
                 plan: updatedUser.plan || 'free',
                 usage: getUsage(updatedUser),
                 token: generateToken(updatedUser._id)
@@ -340,6 +343,7 @@ exports.googleLogin = async (req, res) => {
             businessAddress: user.businessAddress || '',
             address: user.address || '',
             phone: user.phone || '',
+            logo: user.logo || null,
             plan: user.plan || 'free',
             usage: getUsage(user),
             token: generateToken(user._id)
@@ -347,5 +351,63 @@ exports.googleLogin = async (req, res) => {
     } catch (error) {
         console.error(error);
         res.status(401).json({ message: 'Invalid Google credential' });
+    }
+};
+
+const MAX_LOGO_BYTES = 1024 * 1024; // 1 MB
+const DATA_URL_PATTERN = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/;
+
+const hasValidImageSignature = (buf, mime) => {
+    if (mime === 'png') return buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    if (mime === 'jpeg' || mime === 'jpg') return buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    if (mime === 'webp') return buf.length >= 12 && buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP';
+    return false;
+};
+
+// @desc    Upload a custom business logo (Pro / Business)
+// @route   POST /api/auth/logo
+// @access  Private
+exports.uploadLogo = async (req, res) => {
+    try {
+        const plan = PLANS[req.user.plan] ? req.user.plan : 'free';
+        if (PLANS[plan].showBranding) {
+            return res.status(402).json({
+                message: 'Custom logos are available on Pro and Business plans.',
+                code: 'PLAN_LIMIT_LOGO',
+            });
+        }
+
+        const match = String(req.body?.dataUrl || '').match(DATA_URL_PATTERN);
+        if (!match) {
+            return res.status(400).json({ message: 'Upload a PNG, JPEG, or WebP image.' });
+        }
+        const buffer = Buffer.from(match[2], 'base64');
+        if (buffer.length === 0 || buffer.length > MAX_LOGO_BYTES) {
+            return res.status(400).json({ message: 'Logo must be under 1 MB.' });
+        }
+        const mime = match[1];
+        if (!hasValidImageSignature(buffer, mime)) {
+            return res.status(400).json({ message: 'The file does not appear to be a valid image.' });
+        }
+
+        const dataUrl = `data:image/${mime};base64,${match[2]}`;
+        await User.findByIdAndUpdate(req.user.id, { $set: { logo: dataUrl } });
+        return res.json({ logo: dataUrl, message: 'Logo updated' });
+    } catch (error) {
+        console.error('Upload logo error:', error);
+        return res.status(500).json({ message: 'Failed to upload logo' });
+    }
+};
+
+// @desc    Remove custom business logo
+// @route   DELETE /api/auth/logo
+// @access  Private
+exports.deleteLogo = async (req, res) => {
+    try {
+        await User.findByIdAndUpdate(req.user.id, { $set: { logo: null } });
+        return res.json({ logo: null, message: 'Logo removed' });
+    } catch (error) {
+        console.error('Delete logo error:', error);
+        return res.status(500).json({ message: 'Failed to remove logo' });
     }
 };

@@ -27,6 +27,7 @@ const userSchema = new mongoose.Schema({
         signature: { type: String, default: null },
         generatedAt: { type: Date, default: null },
     },
+    logo: { type: String, default: null }, // base64 data URL for Pro/Business users
     googleId: { type: String, sparse: true, unique: true },
     authProviders: {
         type: [String],

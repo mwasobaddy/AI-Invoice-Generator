@@ -6,7 +6,9 @@ const {
     updateUserProfile,
     forgotPassword,
     resetPassword,
-    googleLogin
+    googleLogin,
+    uploadLogo,
+    deleteLogo
 } = require('../controllers/authController.js');
 const { protect } = require('../middlewares/authMiddleware.js');
 
@@ -19,5 +21,7 @@ router.post('/reset-password', resetPassword);
 router.post('/google', googleLogin);
 router.get('/me', protect, getMe);
 router.put('/me', protect, updateUserProfile);
+router.post('/logo', protect, uploadLogo);
+router.delete('/logo', protect, deleteLogo);
 
 module.exports = router;

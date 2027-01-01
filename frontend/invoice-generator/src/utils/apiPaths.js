@@ -8,7 +8,8 @@ export const API_PATHS = {
         FORGOT_PASSWORD: `api/auth/forgot-password`,
         RESET_PASSWORD: `api/auth/reset-password`,
         GET_PROFILE: `api/auth/me`,
-        UPDATE_PROFILE: `api/auth/me`,   
+        UPDATE_PROFILE: `api/auth/me`,
+        LOGO: `api/auth/logo`,
     },
     INVOICE: {
         CREATE: `api/invoices/`,

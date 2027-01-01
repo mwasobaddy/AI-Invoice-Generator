@@ -105,6 +105,7 @@ const invoiceSchema = new mongoose.Schema({
     reminderCount: { type: Number, default: 0 },
     paidAt: { type: Date, default: null },
     stripeCheckoutSessionId: { type: String, default: null },
+    businessLogo: { type: String, default: null }, // snapshot of owner's logo at invoice creation
 
 }, { timestamps: true });
 

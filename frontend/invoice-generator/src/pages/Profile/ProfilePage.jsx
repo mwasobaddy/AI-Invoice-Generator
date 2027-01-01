@@ -9,6 +9,7 @@ import { API_PATHS } from '../../utils/apiPaths';
 import InputField from '../../components/ui/InputField';
 import TextareaField from '../../components/ui/TextareaField';
 import Button from '../../components/ui/Button';
+import LogoUpload from '../../components/profile/LogoUpload';
 
 const ProfilePage = () => {
   const { user, login, updateUser, isProfileComplete, loading: authLoading } = useAuth();
@@ -188,6 +189,7 @@ const ProfilePage = () => {
         ) : (
           <>
             <h1 className="text-2xl font-bold text-gray-900 mb-4">My Profile</h1>
+            <LogoUpload user={user} onUpdated={(logo) => updateUser({ logo })} />
             
             {/* Profile completion notice */}
             {!isProfileComplete() && (

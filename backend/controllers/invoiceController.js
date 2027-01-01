@@ -205,6 +205,7 @@ exports.createInvoice = async (req, res) => {
             subTotal,
             taxTotal,
             total,
+            businessLogo: user.logo || null,
         };
 
         console.log('Final invoice data:', JSON.stringify(invoiceData, null, 2));
@@ -506,6 +507,7 @@ exports.getSharedInvoice = async (req, res) => {
             taxTotal: invoice.taxTotal,
             total: invoice.total,
             paidAt: invoice.paidAt || null,
+            businessLogo: invoice.businessLogo || null,
             paymentEnabled: Boolean(process.env.STRIPE_SECRET_KEY),
             createdAt: invoice.createdAt,
             showBranding,

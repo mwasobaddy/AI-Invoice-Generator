@@ -15,7 +15,8 @@ const money = (value) => `$${Number(value || 0).toLocaleString('en-US', {
 
 const dateLabel = (value) => (value ? moment(value).format('DD/MM/YYYY') : '—');
 
-const loadLogoDataUrl = async () => {
+const loadLogoDataUrl = async (override) => {
+    if (override) return override;
     try {
         const res = await fetch('/logo.webp');
         if (!res.ok) return null;
@@ -43,13 +44,19 @@ export const generateInvoicePdf = async (invoice, options = {}) => {
     let y = 48;
 
     // Header: logo + brand mark on left, INVOICE title on right
-    const logo = await loadLogoDataUrl();
+    const logo = await loadLogoDataUrl(branding === false ? invoice.businessLogo : null);
     if (logo) {
         try {
-            doc.addImage(logo, 'WEBP', margin, y - 8, 46, 46);
+            const format = logo.startsWith('data:image/png') ? 'PNG'
+                : logo.startsWith('data:image/webp') ? 'WEBP' : 'JPEG';
+            doc.addImage(logo, format, margin, y - 8, 46, 46);
         } catch {
             doc.setFillColor(...BLUE);
             doc.roundedRect(margin, y - 8, 46, 46, 6, 6, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(18);
+            doc.text('AI', margin + 23, y + 22, { align: 'center' });
         }
     } else {
         doc.setFillColor(...BLUE);
@@ -198,6 +205,21 @@ export const generateInvoicePdf = async (invoice, options = {}) => {
         doc.setFontSize(8);
         doc.setTextColor(...MUTED);
         doc.text(`View online: ${shareUrl}`, margin, y, { maxWidth: pageWidth - margin * 2 });
+    }
+
+    // Subtle diagonal watermark for Free-plan invoices
+    if (branding !== false) {
+        doc.saveGraphicsState();
+        doc.setTextColor(232, 238, 246);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(40);
+        doc.text(
+            'Created with AI Invoice App',
+            pageWidth / 2,
+            doc.internal.pageSize.getHeight() / 2,
+            { align: 'center', angle: 35 }
+        );
+        doc.restoreGraphicsState();
     }
 
     // Footer

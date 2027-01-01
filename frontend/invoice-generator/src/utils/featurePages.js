@@ -43,7 +43,7 @@ export const FEATURE_PAGES = {
         body: 'The public invoice page shows status, paid date, a Print button, a Download PDF button, and — when enabled — a Pay Online button.',
       },
     ],
-    planNote: 'PDF download and shareable links are available on every plan, including Free.',
+    planNote: 'PDF download and shareable links are available on every plan. Free PDFs carry an AI Invoice App watermark; Pro and Business can upload their own logo and remove it.',
     cta: 'Create your first invoice',
   },
   '/features/online-payments': {

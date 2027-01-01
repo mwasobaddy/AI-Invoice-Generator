@@ -128,9 +128,13 @@ const ShareInvoicePage = () => {
         {/* Toolbar */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 print:hidden">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-orange-500 text-white font-bold text-lg">
-              A
-            </span>
+            {!showBranding && invoice.businessLogo ? (
+              <img src={invoice.businessLogo} alt="Business logo" className="h-9 w-9 rounded-lg border border-slate-200 bg-white object-contain p-1" />
+            ) : (
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-orange-500 text-white font-bold text-lg">
+                A
+              </span>
+            )}
             <div>
               <p className="text-sm font-semibold text-slate-900">AI Invoice App</p>
               <p className="text-xs text-slate-500">Shared invoice</p>

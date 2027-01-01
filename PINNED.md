@@ -21,6 +21,8 @@
   - Important: generated invoices fall back to owner profile / `'My Business'` / `'Business address not set'` when the business profile is incomplete, otherwise Mongoose `billingFrom` validation rejects generation.
 - **Batch 10 — Stripe payment links**: public `POST /api/invoices/share/:id/:token/pay` creates a Stripe Checkout payment session; `checkout.session.completed` with `mode: 'payment'` marks the invoice paid (`status: 'paid'`, `paidAt`, `stripeCheckoutSessionId`) and emails a receipt to client + notification to owner. `GET /api/invoices/share/:id/:token` returns `paymentEnabled` so the "Pay <amount>" button appears only once `STRIPE_SECRET_KEY` is configured. Subscription webhook logic is untouched for `mode: 'subscription'`. No new webhook event needed — `checkout.session.completed` already covers both modes.
 
+- **Batch 11 — Custom logo + Free watermark**: Pro/Business can upload a PNG/JPEG/WebP logo (≤1 MB, magic-byte validated) via `POST/DELETE /api/auth/logo`, stored as a data URL on `User.logo` and snapshotted as `Invoice.businessLogo` at creation. Client-side `invoicePdf.js` uses the uploaded logo on paid PDFs and renders a subtle diagonal + footer "Created with AI Invoice App" watermark on Free PDFs. No trial expiry exists — Free is permanent.
+
 ## Working rules
 
 - Implement one batch at a time directly (no subagent delegation).
