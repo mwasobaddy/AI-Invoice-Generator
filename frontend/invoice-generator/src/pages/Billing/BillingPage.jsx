@@ -23,7 +23,7 @@ const PLAN_DETAILS = {
     price: '$9/mo',
     invoicesLimit: null,
     aiLimit: 100,
-    features: ['Unlimited invoices', '100 AI requests/month', 'No branding', 'Email invoices to clients', '5 recurring schedules', 'AI insights & automated overdue reminders'],
+    features: ['Unlimited invoices', '100 AI requests/month', 'No branding', 'Email invoices to clients', '5 recurring schedules', 'Free AI insights & automated overdue reminders'],
   },
   business: {
     label: 'Business plan',

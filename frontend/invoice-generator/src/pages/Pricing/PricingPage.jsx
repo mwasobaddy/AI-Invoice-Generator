@@ -39,7 +39,7 @@ const PLANS = [
       '100 AI requests/month',
       'Remove branding',
       'Email invoices to clients',
-      'AI insights & automated overdue reminders',
+      'Free AI insights & automated overdue reminders',
       '5 recurring schedules',
     ],
     cta: 'Upgrade to Pro',

@@ -22,6 +22,11 @@ const userSchema = new mongoose.Schema({
     resetPasswordTokenHash: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
     passwordChangedAt: { type: Date, default: null },
+    dashboardInsight: {
+        insights: { type: mongoose.Schema.Types.Mixed, default: null },
+        signature: { type: String, default: null },
+        generatedAt: { type: Date, default: null },
+    },
     googleId: { type: String, sparse: true, unique: true },
     authProviders: {
         type: [String],

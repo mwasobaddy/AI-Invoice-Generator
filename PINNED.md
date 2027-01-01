@@ -36,3 +36,17 @@
 - `noindex` on `/auth/*` is intentional; those are excluded utility pages, not SEO defects.
 - Content accuracy pass (commit `2074f92`): removed false "14-day trial" / fabricated testimonials / "thousands of small businesses"; added 7 unique prerendered feature pages (`/features/*`), internal links, sitemap entries, and per-page metadata. Build + live audits now cover **16 pages at 100/100**.
 - Still on our plate for ranking (not technical): Search Console verification + sitemap submission + URL Inspection on key pages; real testimonials/case studies; original guides/content; backlinks; custom domain; Stripe keys.
+
+## Outside our code (owner / external actions)
+
+These cannot be done from the repo alone — they require your accounts or external people:
+
+1. **Google Search Console**: verify `ai-invoice-generator-ddxr.vercel.app`, submit `sitemap.xml`, and use URL Inspection → *Request Indexing* on `/`, `/pricing`, and key `/features/*` pages.
+2. **Real social proof & authority**: collect genuine customer testimonials/case studies, publish original guides, and earn backlinks/mentions (Product Hunt, GitHub, directories). A 100/100 technical score proves eligibility, not rankings.
+3. **Custom domain**: buy a branded domain, attach in Vercel (301 from `vercel.app`, no PageRank loss), and update `SITE_URL`, sitemap, `CLIENT_URL`, and `EMAIL_FROM`.
+4. **Stripe live/test keys**: `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID`, `STRIPE_BUSINESS_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` (webhook URL `https://ai-invoice-generator-backend.vercel.app/api/billing/webhook`; events `checkout.session.completed`, `customer.subscription.created/updated/deleted`).
+
+## AI insights (free & cached)
+
+- `GET /api/ai/dashboard-summary` is **free** — it never consumes the monthly `aiCalls` quota (only AI text parsing and AI reminder drafts do).
+- Result is cached on `User.dashboardInsight` keyed by a SHA-256 signature of the invoice summary; unchanged data returns the stored insight with `cached: true` and makes no Gemini call. Works even if `GEMINI_API_KEY` is temporarily missing, as long as a cache exists.

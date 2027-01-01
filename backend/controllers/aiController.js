@@ -1,4 +1,6 @@
+const crypto = require('crypto');
 const Invoice = require('../models/Invoice.js');
+const User = require('../models/User.js');
 const { consumeUsage, checkPlanLimit, getUsage } = require('../middlewares/planLimits');
 
 // Returns true when the user has an AI call available; sends 402 and returns false otherwise.
@@ -169,19 +171,17 @@ const generateReminderEmail = async (req, res) => {
     }
 };
 
+// Dashboard insights are free (not counted against monthly AI quota) and cached
+// against a signature of the underlying invoice data, so unchanged data never
+// triggers a redundant Gemini call.
 const getDashboardSummary = async (req, res) => {
-    if (!ai) {
-        return res.status(501).json({ message: 'AI client not configured. Install and configure a Google GenAI client (e.g. @google/genai) and set GEMINI_API_KEY.' });
-    }
-
     try {
-        const invoices = await Invoice.find({ user: req.user.id });
+        const invoices = await Invoice.find({ user: req.user.id }).sort({ createdAt: -1 });
 
         if (invoices.length === 0) {
-            return res.status(200).json({ insights: 'No invoices found to analyze.' });
+            return res.status(200).json({ insights: 'No invoices found to analyze.', cached: false });
         }
 
-        // proceed and summarize
         const totalInvoices = invoices.length;
         const paidInvoices = invoices.filter(inv => inv.status === 'paid');
         const unpaidInvoices = invoices.filter(inv => inv.status === 'unpaid');
@@ -196,6 +196,16 @@ const getDashboardSummary = async (req, res) => {
             Total outstanding amount from unpaid/pending invoices: ${totalOutstanding.toFixed(2)}
             Recent invoices (last 5): ${invoices.slice(0, 5).map(inv => `Invoice #${inv.invoiceNumber} for ${inv.total.toFixed(2)} with status: ${inv.status}`).join('; ')}
         `;
+        const signature = crypto.createHash('sha256').update(dataSummary).digest('hex');
+
+        const owner = await User.findById(req.user.id).select('dashboardInsight');
+        if (owner?.dashboardInsight?.signature === signature && owner.dashboardInsight.insights) {
+            return res.status(200).json({ ...owner.dashboardInsight.insights, cached: true });
+        }
+
+        if (!ai) {
+            return res.status(501).json({ message: 'AI client not configured. Install and configure a Google GenAI client (e.g. @google/genai) and set GEMINI_API_KEY.' });
+        }
 
         const prompt = `
             You are a friendly and insightful financial analyst for small business owner.
@@ -211,18 +221,22 @@ const getDashboardSummary = async (req, res) => {
             Example format: { "insights": ["Your revenue is growing steadily, consider investing in marketing to capitalize on this trend."] }
         `;
 
-        if (!(await consumeAiCall(req, res))) {
-            return;
-        }
-
         const response = await ai.models.generateContent({
             model: 'gemini-3.5-flash-lite',
             contents: prompt,
         });
-        const responseText = response.text;
-        const cleanedJSON = responseText.replace(/```json|```/g, '').replace(/```/g, '').trim();
+        const cleanedJSON = response.text.replace(/```json|```/g, '').replace(/```/g, '').trim();
         const parsedData = JSON.parse(cleanedJSON);
-        return res.status(200).json(parsedData);
+
+        try {
+            await User.findByIdAndUpdate(req.user.id, {
+                $set: { dashboardInsight: { insights: parsedData, signature, generatedAt: new Date() } },
+            });
+        } catch (cacheErr) {
+            console.error('Failed to cache dashboard insight:', cacheErr.message);
+        }
+
+        return res.status(200).json({ ...parsedData, cached: false });
     } catch (error) {
         console.error('Error generating dashboard summary:', error);
         return res.status(500).json({ message: 'Failed to generate dashboard summary', error: error });

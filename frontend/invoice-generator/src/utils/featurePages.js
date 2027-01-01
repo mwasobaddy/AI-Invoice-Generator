@@ -158,7 +158,7 @@ export const FEATURE_PAGES = {
         body: 'Plain-language takeaways help freelancers spot unpaid work and plan cash flow without spreadsheets.',
       },
     ],
-    planNote: 'Dashboard insights count toward your monthly AI request allowance (3 Free, 100 Pro, unlimited Business).',
+    planNote: 'Dashboard insights are free on every plan — they never use your monthly AI request allowance, and are cached while your invoice data stays the same.',
     cta: 'View the dashboard',
   },
 };
