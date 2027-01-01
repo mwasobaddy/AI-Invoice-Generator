@@ -3,6 +3,7 @@ import { User, Mail, Building, MapPin, Phone } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
+import { useAsyncAction } from '../../hooks/useAsyncAction';
 import axiosInstance from '../../utils/axiosinstance';
 import { API_PATHS } from '../../utils/apiPaths';
 import InputField from '../../components/ui/InputField';
@@ -10,9 +11,9 @@ import TextareaField from '../../components/ui/TextareaField';
 import Button from '../../components/ui/Button';
 
 const ProfilePage = () => {
-  const { user, updateUser, isProfileComplete, loading: authLoading } = useAuth();
+  const { user, login, updateUser, isProfileComplete, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
+  const { loading, run } = useAsyncAction();
   const [touched, setTouched] = useState({});
   const [errors, setErrors] = useState({});
   const [formData, setFormData] = useState({
@@ -50,7 +51,7 @@ const ProfilePage = () => {
         return '';
       case 'phone':
         return !value.trim() ? 'Phone number is required' : 
-               !/^\+?[\d\s\-\(\)]+$/.test(value) ? 'Please enter a valid phone number' : '';
+               !/^\+?[\d\s\-()]+$/.test(value) ? 'Please enter a valid phone number' : '';
       default:
         return '';
     }
@@ -102,27 +103,34 @@ const ProfilePage = () => {
       return;
     }
     
-    setLoading(true);
-
     try {
-      const response = await axiosInstance.put(API_PATHS.AUTH.UPDATE_PROFILE, formData);
-      
-      if (response.data) {
-        updateUser(response.data);
-        toast.success('Profile updated successfully!');
-        
-        // If this was the first time completing profile, redirect to dashboard
-        if (!isProfileComplete()) {
-          setTimeout(() => {
-            navigate('/dashboard');
-          }, 1500);
+      await run(async (signal) => {
+        const response = await axiosInstance.put(
+          API_PATHS.AUTH.UPDATE_PROFILE,
+          formData,
+          { signal }
+        );
+
+        if (response.data) {
+          if (response.data.token) {
+            // Password change issues a fresh token; update localStorage and auth context together
+            await login(response.data, response.data.token);
+          } else {
+            updateUser(response.data);
+          }
+          toast.success('Profile updated successfully!');
+
+          // If this was the first time completing profile, redirect to dashboard
+          if (!isProfileComplete()) {
+            setTimeout(() => {
+              navigate('/dashboard');
+            }, 1500);
+          }
         }
-      }
+      });
     } catch (error) {
       console.error('Error updating profile:', error);
       toast.error(error.response?.data?.message || 'Failed to update profile');
-    } finally {
-      setLoading(false);
     }
   };
 

@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { X, Mail, Copy, Loader2 } from 'lucide-react';
 import axiosInstance from '../../utils/axiosinstance';
+import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { API_PATHS } from '../../utils/apiPaths';
 import { toast } from 'react-hot-toast';
 import Button from '../ui/Button';
@@ -8,23 +9,18 @@ import TextareaField from '../ui/TextareaField';
 
 const ReminderModal = ({ open, invoice, onClose }) => {
   const [reminderText, setReminderText] = useState('');
-  const [loading, setLoading] = useState(false);
+  const { loading, run } = useAsyncAction();
   const [subject, setSubject] = useState('');
 
-  useEffect(() => {
-    if (open && invoice) {
-      generateReminder();
-    }
-  }, [open, invoice]);
+  const generateReminder = useCallback(() => {
+    if (!invoice) return undefined;
 
-  const generateReminder = async () => {
-    if (!invoice) return;
-    
-    setLoading(true);
-    try {
-      const response = await axiosInstance.post(API_PATHS.AI.GENERATE_REMINDER, {
-        invoiceId: invoice._id,
-      });
+    return run(async (signal) => {
+      const response = await axiosInstance.post(
+        API_PATHS.AI.GENERATE_REMINDER,
+        { invoiceId: invoice._id },
+        { signal }
+      );
 
       if (response.data.reminderText) {
         // Replace placeholder values with editable defaults
@@ -32,20 +28,24 @@ const ReminderModal = ({ open, invoice, onClose }) => {
         processedText = processedText.replace(/\[Your Name\]/g, 'Your Name');
         processedText = processedText.replace(/\[Your Company Name\]/g, 'Your Company Name');
         processedText = processedText.replace(/Accounting Assistant/g, 'Accounting Assistant');
-        
+
         setReminderText(processedText);
         setSubject(`Friendly Reminder: Invoice ${invoice.invoiceNumber}`);
       } else {
         throw new Error('No reminder text received');
       }
-    } catch (error) {
+    }).catch((error) => {
       console.error('Error generating reminder:', error);
       toast.error('Failed to generate reminder email');
       setReminderText('Failed to generate reminder. Please try again.');
-    } finally {
-      setLoading(false);
+    });
+  }, [invoice, run]);
+
+  useEffect(() => {
+    if (open && invoice) {
+      generateReminder();
     }
-  };
+  }, [open, invoice, generateReminder]);
 
   const handleCopyText = () => {
     const fullText = `Subject: ${subject}\n\n${reminderText}`;

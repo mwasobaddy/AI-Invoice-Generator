@@ -121,7 +121,7 @@ const Dashboard = () => {
                             <div className="h-6 w-16 bg-gray-200 rounded" />
                         </div>
                     ))
-                    : statsData.map((stat, i) => {
+                    : statsData.map((stat) => {
                         const Icon = stat.icon;
                         return (
                             <div key={stat.label} className="rounded-2xl bg-white p-6 shadow flex flex-col items-center">

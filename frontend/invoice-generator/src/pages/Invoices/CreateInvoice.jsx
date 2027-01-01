@@ -6,6 +6,7 @@ import Button from '../../components/ui/Button';
 import { Plus, Trash2 } from 'lucide-react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import axiosInstance from '../../utils/axiosinstance';
+import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { API_PATHS } from '../../utils/apiPaths';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from 'react-hot-toast';
@@ -26,6 +27,7 @@ const CreateInvoice = () => {
     const { invoiceId } = useParams();
     const isEdit = Boolean(invoiceId);
     const { user, loading: authLoading } = useAuth();
+    const [savedClients, setSavedClients] = useState([]);
 
     // Check if we have AI-generated data from location state
     const aiData = location.state?.aiData;
@@ -52,7 +54,8 @@ const CreateInvoice = () => {
         notes: '',
         paymentTerms: 'Net 15',
     });
-    const [loading, setLoading] = useState(false);
+    const [fetchLoading, setFetchLoading] = useState(false);
+    const { loading, run } = useAsyncAction();
     const [isGeneratingNumber, setIsGeneratingNumber] = useState(false);
 
     // Field-level validation state
@@ -97,68 +100,103 @@ const CreateInvoice = () => {
         }
     }, [isEdit, user, authLoading]);
 
+    // Load saved clients for quick autofill in Bill To
+    useEffect(() => {
+        const controller = new AbortController();
+        axiosInstance.get(API_PATHS.CLIENTS.GET_ALL, { signal: controller.signal, skipAuthRedirect: true })
+            .then((res) => setSavedClients(res.data || []))
+            .catch(() => { /* optional convenience, ignore errors */ });
+        return () => controller.abort();
+    }, []);
+
+    const handleSelectSavedClient = (e) => {
+        const client = savedClients.find((c) => c._id === e.target.value);
+        if (!client) return;
+        setForm((prev) => ({
+            ...prev,
+            billTo: {
+                clientName: client.name || '',
+                clientEmail: client.email || '',
+                clientAddress: client.address || '',
+                clientPhone: client.phone || '',
+            },
+        }));
+    };
+
     // Auto-generate unique invoice number on mount (create mode only)
     useEffect(() => {
+        if (isEdit) return undefined;
+        const controller = new AbortController();
         const generateInvoiceNumber = async () => {
             setIsGeneratingNumber(true);
             let unique = false;
             let newNumber = '';
-            while (!unique) {
+            while (!unique && !controller.signal.aborted) {
                 const num = Math.floor(10000 + Math.random() * 90000);
                 newNumber = `INV-${num}`;
                 try {
-                    const resp = await axiosInstance.get(`api/invoices/exists/${newNumber}`);
+                    const resp = await axiosInstance.get(
+                        `api/invoices/exists/${newNumber}`,
+                        { signal: controller.signal }
+                    );
                     if (!resp.data.exists) unique = true;
                 } catch {
+                    if (controller.signal.aborted) return;
                     unique = true;
                 }
             }
+            if (controller.signal.aborted) return;
             setIsGeneratingNumber(false);
             setForm(f => ({ ...f, invoiceNumber: newNumber }));
         };
-        if (!isEdit) generateInvoiceNumber();
+        generateInvoiceNumber();
+        return () => controller.abort();
     }, [isEdit]);
 
     // Prefill for edit mode
     useEffect(() => {
-        if (isEdit) {
-            setLoading(true);
-            axiosInstance.get(API_PATHS.INVOICE.GET_INVOICES_BY_ID(invoiceId))
-                .then(res => {
-                    const invoiceData = res.data;
-                    // Map API data to form structure, handle possible field name differences
-                    setForm({
-                        invoiceNumber: invoiceData.invoiceNumber || '',
-                        invoiceDate: invoiceData.invoiceDate ? invoiceData.invoiceDate.split('T')[0] : '',
-                        dueDate: invoiceData.dueDate ? invoiceData.dueDate.split('T')[0] : '',
-                        billFrom: {
-                            businessName: invoiceData.billingFrom?.businessName || '',
-                            email: invoiceData.billingFrom?.email || '',
-                            address: invoiceData.billingFrom?.address || '',
-                            phone: invoiceData.billingFrom?.phone || '',
-                        },
-                        billTo: {
-                            clientName: invoiceData.billingTo?.clientName || '',
-                            clientEmail: invoiceData.billingTo?.email || '',
-                            clientAddress: invoiceData.billingTo?.address || '',
-                            clientPhone: invoiceData.billingTo?.phone || '',
-                        },
-                        items: invoiceData.items?.map(item => ({
-                            name: item.name || '',
-                            quantity: item.quantity || 1,
-                            price: item.unitPrice || 0,
-                            tax: item.taxPercent || 0,
-                        })) || [{ ...emptyItem }],
-                        notes: invoiceData.notes || '',
-                        paymentTerms: invoiceData.paymentTerms || 'Net 15',
-                    });
-                })
-                .catch((err) => {
-                    console.error("Error fetching invoice:", err);
-                    toast.error('Failed to load invoice');
-                })
-                .finally(() => setLoading(false));
-        }
+        if (!isEdit) return undefined;
+        const controller = new AbortController();
+        setFetchLoading(true);
+        axiosInstance.get(API_PATHS.INVOICE.GET_INVOICES_BY_ID(invoiceId), { signal: controller.signal })
+            .then(res => {
+                const invoiceData = res.data;
+                // Map API data to form structure, handle possible field name differences
+                setForm({
+                    invoiceNumber: invoiceData.invoiceNumber || '',
+                    invoiceDate: invoiceData.invoiceDate ? invoiceData.invoiceDate.split('T')[0] : '',
+                    dueDate: invoiceData.dueDate ? invoiceData.dueDate.split('T')[0] : '',
+                    billFrom: {
+                        businessName: invoiceData.billingFrom?.businessName || '',
+                        email: invoiceData.billingFrom?.email || '',
+                        address: invoiceData.billingFrom?.address || '',
+                        phone: invoiceData.billingFrom?.phone || '',
+                    },
+                    billTo: {
+                        clientName: invoiceData.billingTo?.clientName || '',
+                        clientEmail: invoiceData.billingTo?.email || '',
+                        clientAddress: invoiceData.billingTo?.address || '',
+                        clientPhone: invoiceData.billingTo?.phone || '',
+                    },
+                    items: invoiceData.items?.map(item => ({
+                        name: item.name || '',
+                        quantity: item.quantity || 1,
+                        price: item.unitPrice || 0,
+                        tax: item.taxPercent || 0,
+                    })) || [{ ...emptyItem }],
+                    notes: invoiceData.notes || '',
+                    paymentTerms: invoiceData.paymentTerms || 'Net 15',
+                });
+            })
+            .catch((err) => {
+                if (err.code === 'ERR_CANCELED' || err.name === 'CanceledError') return;
+                console.error("Error fetching invoice:", err);
+                toast.error('Failed to load invoice');
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setFetchLoading(false);
+            });
+        return () => controller.abort();
     }, [isEdit, invoiceId]);
 
     // Handle AI-generated data
@@ -326,52 +364,53 @@ const CreateInvoice = () => {
         const errors = validate();
         setFieldErrors(errors);
         if (Object.values(errors).some(Boolean)) return;
-        setLoading(true);
         try {
-            console.log('Submitting form data:', form);
-            
-            // Transform form data to match the expected API structure
-            const transformedData = {
-                invoiceNumber: form.invoiceNumber,
-                invoiceDate: form.invoiceDate,
-                dueDate: form.dueDate,
-                billingFrom: { // Convert billFrom to billingFrom
-                    businessName: form.billFrom?.businessName || '',
-                    email: form.billFrom?.email || '',
-                    address: form.billFrom?.address || '',
-                    phone: form.billFrom?.phone || ''
-                },
-                billingTo: { // Convert billTo to billingTo
-                    clientName: form.billTo?.clientName || '',
-                    email: form.billTo?.clientEmail || '', // Adjust the field name
-                    address: form.billTo?.clientAddress || '', // Adjust the field name
-                    phone: form.billTo?.clientPhone || '' // Adjust the field name
-                },
-                items: form.items.map(item => ({
-                    name: item.name,
-                    quantity: Number(item.quantity) || 1,
-                    unitPrice: Number(item.price) || 0, // Adjust field name to unitPrice
-                    taxPercent: Number(item.tax) || 0, // Adjust field name to taxPercent
-                    total: (Number(item.price) * Number(item.quantity) * (1 + (Number(item.tax) || 0) / 100)) || 0 // Calculate total
-                })),
-                notes: form.notes,
-                paymentTerms: form.paymentTerms,
-                subTotal: subtotal, // Add calculated subtotal
-                taxTotal: totalTax, // Add calculated taxTotal
-                total: total, // Add calculated total
-                status: 'unpaid' // Add status since it might be required
-            };
+            await run(async (signal) => {
+                console.log('Submitting form data:', form);
 
-            console.log('Transformed data:', transformedData);
-            
-            if (isEdit) {
-                await axiosInstance.put(API_PATHS.INVOICE.UPDATE_INVOICE(invoiceId), transformedData);
-                toast.success('Invoice updated successfully');
-            } else {
-                await axiosInstance.post(API_PATHS.INVOICE.CREATE, transformedData);
-                toast.success('Invoice created successfully');
-            }
-            navigate('/invoices');
+                // Transform form data to match the expected API structure
+                const transformedData = {
+                    invoiceNumber: form.invoiceNumber,
+                    invoiceDate: form.invoiceDate,
+                    dueDate: form.dueDate,
+                    billingFrom: { // Convert billFrom to billingFrom
+                        businessName: form.billFrom?.businessName || '',
+                        email: form.billFrom?.email || '',
+                        address: form.billFrom?.address || '',
+                        phone: form.billFrom?.phone || ''
+                    },
+                    billingTo: { // Convert billTo to billingTo
+                        clientName: form.billTo?.clientName || '',
+                        email: form.billTo?.clientEmail || '', // Adjust the field name
+                        address: form.billTo?.clientAddress || '', // Adjust the field name
+                        phone: form.billTo?.clientPhone || '' // Adjust the field name
+                    },
+                    items: form.items.map(item => ({
+                        name: item.name,
+                        quantity: Number(item.quantity) || 1,
+                        unitPrice: Number(item.price) || 0, // Adjust field name to unitPrice
+                        taxPercent: Number(item.tax) || 0, // Adjust field name to taxPercent
+                        total: (Number(item.price) * Number(item.quantity) * (1 + (Number(item.tax) || 0) / 100)) || 0 // Calculate total
+                    })),
+                    notes: form.notes,
+                    paymentTerms: form.paymentTerms,
+                    subTotal: subtotal, // Add calculated subtotal
+                    taxTotal: totalTax, // Add calculated taxTotal
+                    total: total, // Add calculated total
+                    status: 'unpaid' // Add status since it might be required
+                };
+
+                console.log('Transformed data:', transformedData);
+
+                if (isEdit) {
+                    await axiosInstance.put(API_PATHS.INVOICE.UPDATE_INVOICE(invoiceId), transformedData, { signal });
+                    toast.success('Invoice updated successfully');
+                } else {
+                    await axiosInstance.post(API_PATHS.INVOICE.CREATE, transformedData, { signal });
+                    toast.success('Invoice created successfully');
+                }
+                navigate('/invoices');
+            });
         } catch (error) {
             console.error('Invoice submission error:', error);
             console.error('Error response:', error.response?.data);
@@ -401,14 +440,12 @@ const CreateInvoice = () => {
             }
             
             toast.error('Failed to save invoice: ' + errorMessage);
-        } finally {
-            setLoading(false);
         }
     };
 
     return (
         <div className="max-w-6xl mx-auto">
-            {(loading || authLoading) ? (
+            {(fetchLoading || loading || authLoading) ? (
                 // Loading skeleton with animate-pulse
                 <div className="animate-pulse">
                     <div className="flex justify-between items-center mb-6">
@@ -522,6 +559,24 @@ const CreateInvoice = () => {
                 </div>
                 <div className="bg-white rounded-2xl shadow p-6">
                     <h2 className="font-semibold text-lg mb-4">Bill To</h2>
+                    {savedClients.length > 0 && (
+                        <div className="mb-4">
+                            <label htmlFor="saved-client" className="block text-xs font-semibold text-slate-500 mb-1.5">
+                                Fill from saved client
+                            </label>
+                            <select
+                                id="saved-client"
+                                defaultValue=""
+                                onChange={handleSelectSavedClient}
+                                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-blue-900 focus:border-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-900/15"
+                            >
+                                <option value="">Choose a client…</option>
+                                {savedClients.map((c) => (
+                                    <option key={c._id} value={c._id}>{c.name}{c.email ? ` — ${c.email}` : ''}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
                     <InputField label="Client Name" name="clientName" value={form.billTo?.clientName || ''} onChange={handleBillToChange} onBlur={handleBlur} required />
                     {fieldErrors.clientName && touched.clientName && <div className="text-red-500 text-xs mt-1">{fieldErrors.clientName}</div>}
                     <InputField label="Client Email" name="clientEmail" type="email" value={form.billTo?.clientEmail || ''} onChange={handleBillToChange} onBlur={handleBlur} required />

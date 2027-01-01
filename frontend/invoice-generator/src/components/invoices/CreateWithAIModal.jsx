@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../utils/axiosinstance';
+import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { toast } from 'react-hot-toast';
 import Button from '../ui/Button';
 import TextareaField from '../ui/TextareaField';
@@ -10,7 +11,7 @@ import { API_BASE_URL, API_PATHS } from '../../utils/apiPaths';
 const CreateWithAIModal = ({ open, onClose }) => {
   const navigate = useNavigate();
   const [invoiceText, setInvoiceText] = useState('');
-  const [loading, setLoading] = useState(false);
+  const { loading, run } = useAsyncAction();
 
   const handleGenerateInvoice = async () => {
     if (!invoiceText.trim()) {
@@ -18,31 +19,32 @@ const CreateWithAIModal = ({ open, onClose }) => {
       return;
     }
 
-    setLoading(true);
     try {
-      const response = await axiosInstance.post(API_PATHS.AI.PARSE_INVOICE_TEXT, {
-        text: invoiceText,
-      });
+      await run(async (signal) => {
+        const response = await axiosInstance.post(
+          API_PATHS.AI.PARSE_INVOICE_TEXT,
+          { text: invoiceText },
+          { signal }
+        );
 
-      if (response.data.success) {
-        console.log('AI response data:', response.data.data);
-        // Navigate to CreateInvoice with the AI-generated data
-        navigate('/invoices/new', { 
-          state: { 
-            aiData: response.data.data,
-            fromAI: true 
-          } 
-        });
-        onClose();
-        toast.success('Invoice data generated successfully!');
-      } else {
-        throw new Error(response.data.message || 'Failed to parse invoice text');
-      }
+        if (response.data.success) {
+          console.log('AI response data:', response.data.data);
+          // Navigate to CreateInvoice with the AI-generated data
+          navigate('/invoices/new', {
+            state: {
+              aiData: response.data.data,
+              fromAI: true
+            }
+          });
+          onClose();
+          toast.success('Invoice data generated successfully!');
+        } else {
+          throw new Error(response.data.message || 'Failed to parse invoice text');
+        }
+      });
     } catch (error) {
       console.error('Error parsing invoice text:', error);
       toast.error(error.response?.data?.message || 'Failed to generate invoice from text');
-    } finally {
-      setLoading(false);
     }
   };
 

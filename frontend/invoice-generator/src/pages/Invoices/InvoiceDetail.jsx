@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Mail, Edit, Printer, Download, ArrowLeft, Loader2, AlertCircle } from 'lucide-react';
+import { Mail, Edit, Printer, ArrowLeft, AlertCircle, Link2, Send, BellRing, Download } from 'lucide-react';
 import axiosInstance from '../../utils/axiosinstance';
 import { API_PATHS } from '../../utils/apiPaths';
 import { toast } from 'react-hot-toast';
 import Button from '../../components/ui/Button';
 import ReminderModal from '../../components/invoices/ReminderModal';
+import EmailInvoiceModal from '../../components/invoices/EmailInvoiceModal';
 import moment from 'moment';
+import { useAsyncAction } from '../../hooks/useAsyncAction';
 
 const InvoiceDetail = () => {
   const { id } = useParams();
@@ -15,12 +17,12 @@ const InvoiceDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showReminderModal, setShowReminderModal] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [copyingLink, setCopyingLink] = useState(false);
+  const { loading: sendingReminder, run: runSendReminder } = useAsyncAction();
+  const { loading: downloadingPdf, run: runDownloadPdf } = useAsyncAction();
 
-  useEffect(() => {
-    fetchInvoice();
-  }, [id]);
-
-  const fetchInvoice = async () => {
+  const fetchInvoice = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -33,15 +35,80 @@ const InvoiceDetail = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    fetchInvoice();
+  }, [fetchInvoice]);
 
   const handlePrint = () => {
     window.print();
   };
 
-  const handleDownload = () => {
-    // Implement PDF download functionality
-    toast.info('Download functionality coming soon');
+  const handleDownloadPdf = () => {
+    if (!invoice || downloadingPdf) return;
+    runDownloadPdf(async () => {
+      try {
+        const { generateInvoicePdf } = await import('../../utils/invoicePdf');
+        await generateInvoicePdf(invoice, { branding: invoice.showBranding });
+        toast.success('PDF downloaded');
+      } catch (err) {
+        console.error('PDF generation failed:', err);
+        toast.error('Failed to generate PDF');
+      }
+    });
+  };
+
+  const copyToClipboard = async (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    if (!copied) throw new Error('Clipboard copy failed');
+  };
+
+  const handleCopyShareLink = async () => {
+    if (!invoice?._id || copyingLink) return;
+    setCopyingLink(true);
+    try {
+      const response = await axiosInstance.get(
+        API_PATHS.INVOICE.GET_SHARE_LINK(invoice._id),
+        { skipAuthRedirect: true }
+      );
+      if (!response.data?.url) throw new Error('No share link returned');
+      await copyToClipboard(response.data.url);
+      toast.success('Share link copied to clipboard!');
+    } catch (err) {
+      console.error('Error copying share link:', err);
+      toast.error(err.response?.data?.message || 'Failed to copy share link');
+    } finally {
+      setCopyingLink(false);
+    }
+  };
+
+  const handleSendReminder = () => {
+    if (!invoice?._id || sendingReminder) return;
+    runSendReminder(async (signal) => {
+      try {
+        const response = await axiosInstance.post(
+          API_PATHS.INVOICE.SEND_REMINDER(invoice._id),
+          {},
+          { signal, skipAuthRedirect: true }
+        );
+        toast.success(response.data?.message || 'Payment reminder sent!');
+        fetchInvoice();
+      } catch (err) {
+        toast.error(err.response?.data?.message || 'Failed to send payment reminder');
+      }
+    });
   };
 
   if (loading) {
@@ -179,7 +246,7 @@ const InvoiceDetail = () => {
   return (
     <div className="max-w-4xl mx-auto py-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4 print:hidden">
         <div className="flex items-center gap-4">
           <Button
             variant="ghost"
@@ -193,7 +260,31 @@ const InvoiceDetail = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => setShowEmailModal(true)}
+            icon={Send}
+          >
+            Email invoice
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={handleCopyShareLink}
+            icon={Link2}
+            isLoading={copyingLink}
+          >
+            {copyingLink ? 'Copying...' : 'Copy share link'}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={handleSendReminder}
+            icon={BellRing}
+            isLoading={sendingReminder}
+            disabled={invoice.status === 'paid' || !invoice.billingTo?.email}
+          >
+            {sendingReminder ? 'Sending...' : 'Send reminder'}
+          </Button>
           <Button
             variant="secondary"
             onClick={() => setShowReminderModal(true)}
@@ -211,9 +302,17 @@ const InvoiceDetail = () => {
           </Button>
           <Button
             onClick={handlePrint}
+            variant="secondary"
             icon={Printer}
           >
-            Print or Download
+            Print
+          </Button>
+          <Button
+            onClick={handleDownloadPdf}
+            icon={Download}
+            isLoading={downloadingPdf}
+          >
+            {downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}
           </Button>
         </div>
       </div>
@@ -239,6 +338,17 @@ const InvoiceDetail = () => {
               >
                 {invoice.status === 'paid' ? 'Paid' : 'Unpaid'}
               </span>
+              {invoice.paidAt && (
+                <p className="mt-2 text-xs text-emerald-700 print:hidden">
+                  Paid on {moment(invoice.paidAt).format('DD/MM/YYYY')}
+                </p>
+              )}
+              {invoice.lastReminderSentAt && (
+                <p className="mt-2 text-xs text-gray-500 print:hidden">
+                  Last reminder: {moment(invoice.lastReminderSentAt).format('DD/MM/YYYY')}
+                  {invoice.reminderCount > 1 ? ` (${invoice.reminderCount} sent)` : ''}
+                </p>
+              )}
             </div>
           </div>
 
@@ -273,10 +383,13 @@ const InvoiceDetail = () => {
                   {invoice.billTo?.clientName || invoice.billingTo?.clientName}
                 </p>
                 <p className="text-gray-600">
-                  {invoice.billTo?.clientAddress || invoice.billingTo?.clientAddress}
+                  {invoice.billTo?.clientAddress || invoice.billingTo?.address || invoice.billingTo?.clientAddress}
                 </p>
                 <p className="text-gray-600">
-                  {invoice.billTo?.clientEmail || invoice.billingTo?.clientEmail}
+                  {invoice.billTo?.clientEmail || invoice.billingTo?.email || invoice.billingTo?.clientEmail}
+                </p>
+                <p className="text-gray-600">
+                  {invoice.billTo?.clientPhone || invoice.billingTo?.phone}
                 </p>
               </div>
             </div>
@@ -321,13 +434,13 @@ const InvoiceDetail = () => {
                   <div className="font-medium text-gray-900">{item.name}</div>
                   <div className="text-center text-gray-600">{item.quantity}</div>
                   <div className="text-right text-gray-600">
-                    ${(item.price || item.unitPrice || 0).toLocaleString(undefined, {
+                    ${(item.unitPrice ?? item.price ?? 0).toLocaleString(undefined, {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
                   </div>
                   <div className="text-right font-semibold text-gray-900">
-                    ${((item.price || item.unitPrice || 0) * item.quantity).toLocaleString(undefined, {
+                    ${(item.total ?? (item.unitPrice ?? item.price ?? 0) * item.quantity).toLocaleString(undefined, {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
@@ -343,7 +456,7 @@ const InvoiceDetail = () => {
               <div className="flex justify-between py-2">
                 <span className="text-gray-600">Subtotal</span>
                 <span className="font-semibold text-gray-900">
-                  ${(invoice.subtotal || 0).toLocaleString(undefined, {
+                  ${(invoice.subTotal ?? invoice.subtotal ?? 0).toLocaleString(undefined, {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                   })}
@@ -352,7 +465,7 @@ const InvoiceDetail = () => {
               <div className="flex justify-between py-2">
                 <span className="text-gray-600">Tax</span>
                 <span className="font-semibold text-gray-900">
-                  ${(invoice.tax || 0).toLocaleString(undefined, {
+                  ${(invoice.taxTotal ?? invoice.tax ?? 0).toLocaleString(undefined, {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                   })}
@@ -391,14 +504,23 @@ const InvoiceDetail = () => {
         onClose={() => setShowReminderModal(false)}
       />
 
+      {/* Email Invoice Modal */}
+      <EmailInvoiceModal
+        open={showEmailModal}
+        invoice={invoice}
+        onClose={() => setShowEmailModal(false)}
+      />
+
       <style>
         {`
-          @page { 
-            padding: 10px;
+          @page {
+            size: auto;
+            margin: 12mm;
           }
           @media print {
             body {
               visibility: hidden;
+              background: #ffffff;
             }
             #invoice-detail, #invoice-detail * {
               visibility: visible;
@@ -408,6 +530,8 @@ const InvoiceDetail = () => {
               left: 0;
               top: 0;
               width: 100%;
+              padding: 0;
+              margin: 0;
             }
           }
         `}

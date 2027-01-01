@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, Edit, Mail, Check, Loader2, Sparkles, Eye } from 'lucide-react';
+import { Plus, Trash2, Edit, Mail, Check, Loader2, Sparkles, Eye, Download } from 'lucide-react';
 import axiosInstance from '../../utils/axiosinstance';
 import { API_PATHS } from '../../utils/apiPaths';
 import { useNavigate } from 'react-router-dom';
@@ -29,7 +29,7 @@ const AllInvoices = () => {
       try {
         const res = await axiosInstance.get(API_PATHS.INVOICE.GET_ALL_INVOICES);
         setInvoices(res.data || []);
-      } catch (err) {
+      } catch {
         setInvoices([]);
       } finally {
         setLoading(false);
@@ -68,7 +68,7 @@ const handleMarkStatus = async (id, status) => {
     if (updatingId) return;
     setUpdatingId(id);
     try {
-        const res = await axiosInstance.put(API_PATHS.INVOICE.UPDATE_INVOICE(id), { status });
+        await axiosInstance.put(API_PATHS.INVOICE.UPDATE_INVOICE(id), { status });
         setInvoices(invoices => invoices.map(inv => inv._id === id ? { ...inv, status } : inv));
         toast.success(`Invoice marked as ${status}`);
     } catch (error) {
@@ -203,6 +203,20 @@ return (
                                                 </button>
                                             )
                                         )}
+                                        <button
+                                            onClick={async () => {
+                                                try {
+                                                    const { generateInvoicePdf } = await import('../../utils/invoicePdf');
+                                                    await generateInvoicePdf(inv, { branding: inv.showBranding });
+                                                } catch {
+                                                    toast.error('Failed to generate PDF');
+                                                }
+                                            }}
+                                            className="p-2 hover:bg-blue-100 rounded-lg text-blue-600"
+                                            title="Download PDF"
+                                        >
+                                            <Download className="w-4 h-4" />
+                                        </button>
                                         <button onClick={() => navigate(`/invoices/${inv._id}`)} className="p-2 hover:bg-gray-100 rounded-lg" title="View Invoice"><Eye className="w-4 h-4" /></button>
                                         <button onClick={() => navigate(`/invoices/edit/${inv._id}`)} className="p-2 hover:bg-emerald-100 rounded-lg text-emerald-600" title="Edit Invoice"><Edit className="w-4 h-4" /></button>
                                         <button onClick={() => { setShowConfirm(true); setDeleteId(inv._id); }} className="p-2 hover:bg-red-100 rounded-lg text-red-600" title="Delete"><Trash2 className="w-4 h-4" /></button>
