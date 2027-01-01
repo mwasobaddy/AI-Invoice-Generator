@@ -1,5 +1,26 @@
 const Invoice = require('../models/Invoice.js');
-const User = require('../models/User.js');
+const { consumeUsage, checkPlanLimit, getUsage } = require('../middlewares/planLimits');
+
+// Returns true when the user has an AI call available; sends 402 and returns false otherwise.
+const consumeAiCall = async (req, res) => {
+    const updatedUsage = await consumeUsage(req.user._id, 'aiCalls');
+    if (updatedUsage) {
+        return true;
+    }
+
+    const { plan } = checkPlanLimit(req.user, 'aiCalls');
+    const message = plan === 'pro'
+        ? 'Pro plan limit reached: 100 AI requests/month. Upgrade to Business for unlimited AI requests.'
+        : 'Free plan limit reached: 3 AI requests/month. Upgrade to Pro for 100/month.';
+
+    res.status(402).json({
+        message,
+        code: 'PLAN_LIMIT_AI',
+        plan,
+        usage: getUsage(req.user),
+    });
+    return false;
+};
 
 // Use @google/genai for Gemini API
 let ai = null;
@@ -52,9 +73,13 @@ const parseInvoiceFromText = async (req, res) => {
             Extract the data and provide only the JSON object as output.
         `;
 
+        if (!(await consumeAiCall(req, res))) {
+            return;
+        }
+
         // Use the correct API for @google/genai
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-3.5-flash-lite',
             contents: prompt,
         });
         const responseText = response.text;
@@ -95,6 +120,10 @@ const generateReminderEmail = async (req, res) => {
             return res.status(404).json({ message: 'Invoice not found' });
         }
 
+        if (invoice.user.toString() !== req.user.id.toString()) {
+            return res.status(403).json({ message: 'Not authorized to access this invoice' });
+        }
+
         // Handle both billingTo and billTo field names for compatibility
         const clientName = invoice.billingTo?.clientName || invoice.billTo?.clientName || 'Valued Client';
         const invoiceNumber = invoice.invoiceNumber || 'N/A';
@@ -115,8 +144,12 @@ const generateReminderEmail = async (req, res) => {
             Start the email with a proper greeting and end with a professional closing. Make it personal and friendly but professional.
         `;
 
+        if (!(await consumeAiCall(req, res))) {
+            return;
+        }
+
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-3.5-flash-lite',
             contents: prompt,
         });
         
@@ -178,8 +211,12 @@ const getDashboardSummary = async (req, res) => {
             Example format: { "insights": ["Your revenue is growing steadily, consider investing in marketing to capitalize on this trend."] }
         `;
 
+        if (!(await consumeAiCall(req, res))) {
+            return;
+        }
+
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-3.5-flash-lite',
             contents: prompt,
         });
         const responseText = response.text;

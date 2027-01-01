@@ -1,12 +1,68 @@
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const nodemailer = require('nodemailer');
+const Stripe = require('stripe');
 const Invoice = require('../models/Invoice');
+const User = require('../models/User');
+const Client = require('../models/Client');
+const { PLANS, consumeUsage, checkPlanLimit, getUsage } = require('../middlewares/planLimits');
 
-// @desc    Check if invoice number exists
+// Stateless, revocable share tokens signed with the server secret (no schema change).
+// Rotating JWT_SECRET / SHARE_TOKEN_SECRET invalidates all previously issued links.
+const getShareSecret = () => process.env.SHARE_TOKEN_SECRET || process.env.JWT_SECRET;
+
+const generateShareToken = (invoiceId) => {
+    const secret = getShareSecret();
+    if (!secret) {
+        throw new Error('Share link signing secret is not configured');
+    }
+    return crypto
+        .createHmac('sha256', secret)
+        .update(String(invoiceId).toLowerCase())
+        .digest('hex')
+        .slice(0, 32);
+};
+
+const verifyShareToken = (invoiceId, token) => {
+    if (!getShareSecret() || typeof token !== 'string' || !/^[a-f0-9]{32}$/i.test(token)) {
+        return false;
+    }
+    const expected = generateShareToken(invoiceId);
+    const provided = Buffer.from(token.toLowerCase(), 'utf8');
+    const computed = Buffer.from(expected, 'utf8');
+    return provided.length === computed.length && crypto.timingSafeEqual(provided, computed);
+};
+
+const buildShareUrl = (invoiceId) => {
+    const clientUrl = (process.env.CLIENT_URL || 'https://ai-invoice-generator-ddxr.vercel.app').replace(/\/+$/, '');
+    return `${clientUrl}/share/${invoiceId}/${generateShareToken(invoiceId)}`;
+};
+
+const escapeHtml = (value) => String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const formatMoney = (value) => Number(value || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+});
+
+const formatDate = (value) => {
+    const date = value ? new Date(value) : null;
+    if (!date || Number.isNaN(date.getTime())) return '';
+    return date.toISOString().slice(0, 10);
+};
+
+// @desc    Check if invoice number exists for the authenticated user
 // @route   GET /api/invoices/exists/:invoiceNumber
-// @access  Public (for form validation)
+// @access  Private
 exports.checkInvoiceNumberExists = async (req, res) => {
     try {
         const { invoiceNumber } = req.params;
-        const exists = await Invoice.exists({ invoiceNumber });
+        const exists = await Invoice.exists({ invoiceNumber, user: req.user._id });
         res.json({ exists: !!exists });
     } catch (err) {
         console.error('Check invoice exists error:', err);
@@ -153,9 +209,44 @@ exports.createInvoice = async (req, res) => {
 
         console.log('Final invoice data:', JSON.stringify(invoiceData, null, 2));
 
+        // Enforce the monthly invoice allowance for the current plan before persisting.
+        const consumedInvoiceUsage = await consumeUsage(user._id, 'invoices');
+        if (!consumedInvoiceUsage) {
+            const { plan } = checkPlanLimit(user, 'invoices');
+            return res.status(402).json({
+                message: 'Free plan limit reached: 5 invoices/month. Upgrade to Pro for unlimited invoices.',
+                code: 'PLAN_LIMIT_INVOICES',
+                plan: plan === 'free' ? 'free' : plan,
+                usage: getUsage(user),
+            });
+        }
+
         const newInvoice = new Invoice(invoiceData);
         const savedInvoice = await newInvoice.save();
-        
+
+        // Automatically add the client to the user's directory when an email is present.
+        const clientEmail = String(billingTo.email || '').trim().toLowerCase();
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail) && billingTo.clientName) {
+            try {
+                await Client.updateOne(
+                    { user: user._id, email: clientEmail },
+                    {
+                        $setOnInsert: {
+                            user: user._id,
+                            name: billingTo.clientName.trim(),
+                            email: clientEmail,
+                            address: billingTo.address || '',
+                            phone: billingTo.phone || '',
+                        },
+                    },
+                    { upsert: true }
+                );
+            } catch (clientErr) {
+                // Never fail invoice creation because of client-directory sync.
+                console.error('Client auto-save failed:', clientErr.message);
+            }
+        }
+
         console.log('Invoice saved successfully:', savedInvoice._id);
         res.status(201).json(savedInvoice);
     } catch (error) {
@@ -173,11 +264,10 @@ exports.createInvoice = async (req, res) => {
             });
         }
 
-        // Handle duplicate key error
+        // Handle duplicate key error (compound user + invoiceNumber index)
         if (error.code === 11000) {
-            return res.status(400).json({ 
-                message: 'Invoice number already exists',
-                duplicateField: Object.keys(error.keyPattern)[0]
+            return res.status(400).json({
+                message: 'Invoice number already exists for this user'
             });
         }
 
@@ -205,8 +295,12 @@ exports.createInvoice = async (req, res) => {
 exports.getInvoices = async (req, res) => {
     try {
         // Use consistent ID format
-        const invoices = await Invoice.find({ user: req.user._id }).populate('user', 'name email');
-        res.json(invoices);
+        const invoices = await Invoice.find({ user: req.user._id }).populate('user', 'name email plan');
+        res.json(invoices.map((invoice) => {
+            const obj = invoice.toObject();
+            const plan = obj.user && PLANS[obj.user.plan] ? obj.user.plan : 'free';
+            return { ...obj, showBranding: PLANS[plan].showBranding };
+        }));
     } catch (error) {
         console.error('Get invoices error:', error);
         res.status(500).json({ message: 'Server error' });
@@ -218,7 +312,7 @@ exports.getInvoices = async (req, res) => {
 // @access  Private
 exports.getInvoiceById = async (req, res) => {
     try {
-        const invoice = await Invoice.findById(req.params.id).populate('user', 'name email');
+        const invoice = await Invoice.findById(req.params.id).populate('user', 'name email plan');
         if (!invoice) {
             return res.status(404).json({ message: 'Invoice not found' });
         }
@@ -227,7 +321,9 @@ exports.getInvoiceById = async (req, res) => {
         if (invoice.user._id.toString() !== req.user._id.toString()) {
             return res.status(403).json({ message: 'Not authorized to access this invoice' });
         }
-        res.json(invoice);
+        const obj = invoice.toObject();
+        const plan = obj.user && PLANS[obj.user.plan] ? obj.user.plan : 'free';
+        res.json({ ...obj, showBranding: PLANS[plan].showBranding });
     } catch (error) {
         console.error('Get invoice by ID error:', error);
         res.status(500).json({ message: 'Server error' });
@@ -265,12 +361,16 @@ exports.updateInvoice = async (req, res) => {
             return res.status(403).json({ message: 'Not authorized to update this invoice' });
         }
 
-        // Recalculate totals
-        let subTotal = 0;
-        let taxTotal = 0;
-        let normalizedItems = [];
+        // Recalculate totals only when items are supplied; preserve existing line items
+        // and totals for partial updates (e.g. status-only updates)
+        let subTotal = existingInvoice.subTotal;
+        let taxTotal = existingInvoice.taxTotal;
+        let total = existingInvoice.total;
+        let normalizedItems = existingInvoice.items;
 
-        if (items && items.length > 0) {
+        if (Array.isArray(items) && items.length > 0) {
+            subTotal = 0;
+            taxTotal = 0;
             normalizedItems = items.map(item => {
                 const quantity = Number(item.quantity) || 0;
                 const unitPrice = item.unitPrice != null ? Number(item.unitPrice) : Number(item.price) || 0;
@@ -291,12 +391,11 @@ exports.updateInvoice = async (req, res) => {
                     total: itemTotal
                 };
             });
+            total = subTotal + taxTotal;
         }
 
-        const total = subTotal + taxTotal;
-
         const updateData = {
-            invoiceNumber,
+            invoiceNumber: invoiceNumber || existingInvoice.invoiceNumber,
             invoiceDate: invoiceDate ? new Date(invoiceDate) : existingInvoice.invoiceDate,
             dueDate: dueDate ? new Date(dueDate) : existingInvoice.dueDate,
             billingFrom: billingFrom || existingInvoice.billingFrom,
@@ -334,9 +433,8 @@ exports.updateInvoice = async (req, res) => {
         }
 
         if (error.code === 11000) {
-            return res.status(400).json({ 
-                message: 'Invoice number already exists',
-                duplicateField: Object.keys(error.keyPattern)[0]
+            return res.status(400).json({
+                message: 'Invoice number already exists for this user'
             });
         }
 
@@ -370,3 +468,257 @@ exports.deleteInvoice = async (req, res) => {
         res.status(500).json({ message: 'Server error' });
     }
 };
+
+// @desc    Get a shared invoice via signed public link (no login required)
+// @route   GET /api/invoices/share/:id/:token
+// @access  Public
+exports.getSharedInvoice = async (req, res) => {
+    try {
+        const { id, token } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id) || !verifyShareToken(id, token)) {
+            return res.status(403).json({ message: 'Invalid or expired share link' });
+        }
+
+        const invoice = await Invoice.findById(id)
+            .populate('user', 'name email businessName businessAddress address phone plan');
+
+        if (!invoice) {
+            return res.status(404).json({ message: 'Invoice not found' });
+        }
+
+        const owner = invoice.user && typeof invoice.user === 'object' ? invoice.user : null;
+        const showBranding = PLANS[owner?.plan]?.showBranding ?? true;
+
+        // Only expose fields required to display the invoice to the client.
+        return res.json({
+            _id: invoice._id,
+            invoiceNumber: invoice.invoiceNumber,
+            invoiceDate: invoice.invoiceDate,
+            dueDate: invoice.dueDate,
+            billingFrom: invoice.billingFrom,
+            billingTo: invoice.billingTo,
+            items: invoice.items,
+            notes: invoice.notes,
+            paymentTerms: invoice.paymentTerms,
+            status: invoice.status,
+            subTotal: invoice.subTotal,
+            taxTotal: invoice.taxTotal,
+            total: invoice.total,
+            paidAt: invoice.paidAt || null,
+            paymentEnabled: Boolean(process.env.STRIPE_SECRET_KEY),
+            createdAt: invoice.createdAt,
+            showBranding,
+            user: owner ? {
+                name: owner.name,
+                email: owner.email,
+                businessName: owner.businessName,
+                businessAddress: owner.businessAddress,
+                address: owner.address,
+                phone: owner.phone,
+            } : undefined,
+        });
+    } catch (error) {
+        console.error('Get shared invoice error:', error);
+        return res.status(500).json({ message: 'Server error' });
+    }
+};
+
+// @desc    Get the signed public share link for an owned invoice
+// @route   GET /api/invoices/share-link/:id
+// @access  Private
+exports.getShareLink = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(404).json({ message: 'Invoice not found' });
+        }
+
+        const invoice = await Invoice.findById(id);
+        if (!invoice) {
+            return res.status(404).json({ message: 'Invoice not found' });
+        }
+
+        if (invoice.user.toString() !== req.user._id.toString()) {
+            return res.status(403).json({ message: 'Not authorized to share this invoice' });
+        }
+
+        if (!getShareSecret()) {
+            return res.status(503).json({ message: 'Share links are not configured' });
+        }
+
+        return res.json({ url: buildShareUrl(invoice._id.toString()) });
+    } catch (error) {
+        console.error('Get share link error:', error);
+        return res.status(500).json({ message: 'Server error' });
+    }
+};
+
+// Shared helper: email an invoice with its public share link (used by manual and recurring flows).
+exports.sendInvoiceEmail = async (invoice, recipient, personalMessage = '') => {
+    const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM, EMAIL_FROM_NAME } = process.env;
+    if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !EMAIL_FROM || !getShareSecret()) {
+        throw Object.assign(new Error('Email delivery is not configured'), { status: 503 });
+    }
+
+    const shareUrl = buildShareUrl(invoice._id.toString());
+    const businessName = invoice.billingFrom?.businessName || 'Your business';
+    const invoiceNumber = invoice.invoiceNumber || 'N/A';
+    const total = `$${formatMoney(invoice.total)}`;
+    const dueDate = formatDate(invoice.dueDate) || 'N/A';
+    const message = typeof personalMessage === 'string' ? personalMessage.trim().slice(0, 5000) : '';
+
+    const text = [
+        `Hello ${invoice.billingTo?.clientName || 'there'},`,
+        '',
+        message,
+        message ? '' : null,
+        `Invoice ${invoiceNumber} from ${businessName} is ready.`,
+        `Total due: ${total}`,
+        `Due date: ${dueDate}`,
+        '',
+        `View or download your invoice here: ${shareUrl}`,
+        '',
+        `Thank you,`,
+        businessName,
+    ].filter((line) => line !== null).join('\n');
+
+    const html = `
+        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937; max-width: 600px;">
+            <p>Hello ${escapeHtml(invoice.billingTo?.clientName || 'there')},</p>
+            ${message ? `<p style="white-space: pre-wrap;">${escapeHtml(message)}</p>` : ''}
+            <p>Invoice <strong>${escapeHtml(invoiceNumber)}</strong> from <strong>${escapeHtml(businessName)}</strong> is ready.</p>
+            <p><strong>Total due:</strong> ${escapeHtml(total)}<br />
+            <strong>Due date:</strong> ${escapeHtml(dueDate)}</p>
+            <p><a href="${escapeHtml(shareUrl)}" style="display: inline-block; padding: 10px 18px; background: #1e3a8a; color: #ffffff; text-decoration: none; border-radius: 8px;">View Invoice</a></p>
+            <p style="font-size: 12px; color: #6b7280;">Or copy this link: <a href="${escapeHtml(shareUrl)}">${escapeHtml(shareUrl)}</a></p>
+            <p>Thank you,<br />${escapeHtml(businessName)}</p>
+        </div>`;
+
+    const port = Number(SMTP_PORT);
+    const transporter = nodemailer.createTransport({
+        host: SMTP_HOST,
+        port,
+        secure: port === 465,
+        requireTLS: port !== 465,
+        auth: { user: SMTP_USER, pass: SMTP_PASS },
+    });
+    await transporter.sendMail({
+        from: EMAIL_FROM_NAME ? `"${EMAIL_FROM_NAME}" <${EMAIL_FROM}>` : EMAIL_FROM,
+        to: recipient,
+        subject: `Invoice ${invoiceNumber} from ${businessName}`,
+        text,
+        html,
+    });
+
+    const owner = await User.findById(invoice.user).select('plan');
+    return PLANS[owner?.plan]?.showBranding ?? true;
+};
+
+// @desc    Email an invoice with its public share link to the client
+// @route   POST /api/invoices/:id/email
+// @access  Private
+exports.emailInvoice = async (req, res) => {
+    const { to, message } = req.body || {};
+
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(404).json({ message: 'Invoice not found' });
+        }
+
+        const invoice = await Invoice.findById(id);
+        if (!invoice) {
+            return res.status(404).json({ message: 'Invoice not found' });
+        }
+
+        if (invoice.user.toString() !== req.user._id.toString()) {
+            return res.status(403).json({ message: 'Not authorized to email this invoice' });
+        }
+
+        const recipient = (typeof to === 'string' && to.trim())
+            ? to.trim()
+            : String(invoice.billingTo?.email || '').trim();
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+            return res.status(400).json({ message: 'Add a valid client email on the invoice first.' });
+        }
+
+        let showBranding;
+        try {
+            showBranding = await exports.sendInvoiceEmail(invoice, recipient, message);
+        } catch (emailError) {
+            console.error('Failed to send invoice email:', emailError.message);
+            return res.status(emailError.status || 500).json({ message: emailError.status === 503 ? emailError.message : 'Failed to send invoice email' });
+        }
+
+        return res.json({ message: `Invoice sent to ${recipient}`, showBranding });
+    } catch (error) {
+        console.error('Email invoice error:', error);
+        return res.status(500).json({ message: 'Server error' });
+    }
+};
+
+// @desc    Create a Stripe Checkout session so a client can pay a shared invoice
+// @route   POST /api/invoices/share/:id/:token/pay
+// @access  Public (verified by signed share token)
+exports.createPaymentSession = async (req, res) => {
+    try {
+        const { id, token } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id) || !verifyShareToken(id, token)) {
+            return res.status(403).json({ message: 'Invalid or expired share link' });
+        }
+        if (!process.env.STRIPE_SECRET_KEY) {
+            return res.status(503).json({ message: 'Online payments are not configured yet.' });
+        }
+
+        const invoice = await Invoice.findById(id);
+        if (!invoice) return res.status(404).json({ message: 'Invoice not found' });
+        if (invoice.status === 'paid') {
+            return res.status(400).json({ message: 'This invoice is already paid.' });
+        }
+        const amountCents = Math.round((Number(invoice.total) || 0) * 100);
+        if (amountCents < 50) {
+            return res.status(400).json({ message: 'Invoice amount is too small for online payment.' });
+        }
+
+        const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+        const clientUrl = (process.env.CLIENT_URL || 'https://ai-invoice-generator-ddxr.vercel.app').replace(/\/+$/, '');
+        const returnUrl = `${clientUrl}/share/${id}/${token}`;
+        const customerEmail = String(invoice.billingTo?.email || '').trim().toLowerCase();
+        const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) ? customerEmail : undefined;
+
+        const session = await stripe.checkout.sessions.create({
+            mode: 'payment',
+            line_items: [{
+                price_data: {
+                    currency: 'usd',
+                    product_data: { name: `Invoice #${invoice.invoiceNumber}` },
+                    unit_amount: amountCents,
+                },
+                quantity: 1,
+            }],
+            client_reference_id: invoice._id.toString(),
+            metadata: {
+                invoiceId: invoice._id.toString(),
+                userId: invoice.user.toString(),
+                invoiceNumber: invoice.invoiceNumber,
+            },
+            ...(validEmail ? { customer_email: validEmail } : {}),
+            success_url: `${returnUrl}?paid=1`,
+            cancel_url: returnUrl,
+        });
+
+        await Invoice.findByIdAndUpdate(invoice._id, { $set: { stripeCheckoutSessionId: session.id } });
+        return res.json({ url: session.url });
+    } catch (error) {
+        console.error('Create payment session error:', error);
+        return res.status(500).json({ message: 'Failed to start online payment' });
+    }
+};
+
+// Shared helpers used by reminder automation
+exports.buildShareUrl = buildShareUrl;
+exports.escapeHtml = escapeHtml;
+exports.formatMoney = formatMoney;
+exports.formatDate = formatDate;

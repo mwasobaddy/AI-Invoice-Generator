@@ -37,8 +37,7 @@ const invoiceSchema = new mongoose.Schema({
     },
     invoiceNumber: {
         type: String,
-        required: true,
-        unique: true
+        required: true
     },
     invoiceDate: {
         type: Date,
@@ -102,7 +101,14 @@ const invoiceSchema = new mongoose.Schema({
     subTotal: { type: Number, default: 0 },
     taxTotal: { type: Number, default: 0 },
     total: { type: Number, default: 0 },
+    lastReminderSentAt: { type: Date, default: null },
+    reminderCount: { type: Number, default: 0 },
+    paidAt: { type: Date, default: null },
+    stripeCheckoutSessionId: { type: String, default: null },
 
 }, { timestamps: true });
+
+// Invoice numbers only need to be unique per user
+invoiceSchema.index({ user: 1, invoiceNumber: 1 }, { unique: true });
 
 module.exports = mongoose.model('Invoice', invoiceSchema);
