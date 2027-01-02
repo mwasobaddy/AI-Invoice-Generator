@@ -23,6 +23,16 @@
 
 - **Batch 11 — Custom logo + Free watermark**: Pro/Business can upload a PNG/JPEG/WebP logo (≤1 MB, magic-byte validated) via `POST/DELETE /api/auth/logo`, stored as a data URL on `User.logo` and snapshotted as `Invoice.businessLogo` at creation. Client-side `invoicePdf.js` uses the uploaded logo on paid PDFs and renders a subtle diagonal + footer "Created with AI Invoice App" watermark on Free PDFs. No trial expiry exists — Free is permanent.
 
+## Optional product/ops batches (2027-01-02 onward, one at a time)
+
+- **Batch 12 — Admin plan override & overview** (IN PROGRESS): `ADMIN_EMAILS` allowlist, `/api/admin/*` (overview, set user plan, reset usage, audit log), `/admin` page. Cleanly solves "put my account on Pro for testing" without manual DB edits.
+- **Batch 13 — Owner invoice viewed / paid notifications**
+- **Batch 14 — Multi-currency + VAT / tax ID**
+- **Batch 15 — Invoice colour / templates**
+- **Batch 16 — CSV / JSON export**
+- **Batch 17 — Automated tests + CI** (lint, build, `seo_audit.py`)
+- Stripe Customer Portal activation = owner action in Stripe Dashboard (pinned below).
+
 ## Working rules
 
 - Implement one batch at a time directly (no subagent delegation).
