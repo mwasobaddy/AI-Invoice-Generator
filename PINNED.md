@@ -26,7 +26,7 @@
 ## Optional product/ops batches (2027-01-02 onward, one at a time)
 
 - **Batch 12 — Admin plan override & overview** (DONE): `ADMIN_EMAILS` allowlist (set to `kelvinramsiel@gmail.com` in Vercel), `/api/admin/*` (overview, user search, set user plan, reset usage, audit log), `/admin` page (robots-disallowed + noindex). Cleanly solves "put my account on Pro for testing" without manual DB edits.
-- **Batch 13 — Owner invoice viewed / paid notifications**
+- **Batch 13 — Owner invoice viewed / paid notifications** (DONE): `POST /api/invoices/share/:id/:token/view` records `viewCount`/`lastViewedAt` and emails the owner (24h cooldown per invoice); manual status → `paid` also emails the owner once (`paidNotifiedAt`), complementing Stripe webhook paid notifications. InvoiceDetail shows view count & last viewed date.
 - **Batch 14 — Multi-currency + VAT / tax ID**
 - **Batch 15 — Invoice colour / templates**
 - **Batch 16 — CSV / JSON export**

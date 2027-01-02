@@ -106,6 +106,9 @@ const invoiceSchema = new mongoose.Schema({
     paidAt: { type: Date, default: null },
     stripeCheckoutSessionId: { type: String, default: null },
     businessLogo: { type: String, default: null }, // snapshot of owner's logo at invoice creation
+    viewCount: { type: Number, default: 0 },
+    lastViewedAt: { type: Date, default: null },
+    paidNotifiedAt: { type: Date, default: null },
 
 }, { timestamps: true });
 

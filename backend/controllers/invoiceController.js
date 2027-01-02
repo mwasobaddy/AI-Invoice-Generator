@@ -418,6 +418,21 @@ exports.updateInvoice = async (req, res) => {
             { new: true, runValidators: true }
         );
 
+        // Notify the owner when an invoice is manually marked paid (Stripe payments
+        // already notify via webhook), once per invoice.
+        if (status === 'paid' && existingInvoice.status !== 'paid' && !existingInvoice.paidNotifiedAt) {
+            await Invoice.findByIdAndUpdate(updatedInvoice._id, { $set: { paidAt: updatedInvoice.paidAt || new Date(), paidNotifiedAt: new Date() } });
+            try {
+                await exports.sendOwnerNotification(
+                    updatedInvoice.user,
+                    `Invoice ${updatedInvoice.invoiceNumber} was marked paid`,
+                    `Invoice #${updatedInvoice.invoiceNumber} for ${updatedInvoice.billingTo?.clientName || 'your client'} ($${formatMoney(updatedInvoice.total)}) was marked as paid.`
+                );
+            } catch (mailErr) {
+                console.error('Owner paid notification failed:', mailErr.message);
+            }
+        }
+
         console.log('Invoice updated successfully');
         res.json(updatedInvoice);
     } catch (error) {
@@ -615,6 +630,65 @@ exports.sendInvoiceEmail = async (invoice, recipient, personalMessage = '') => {
 
     const owner = await User.findById(invoice.user).select('plan');
     return PLANS[owner?.plan]?.showBranding ?? true;
+};
+
+// Best-effort notification email to the invoice owner (viewed / paid events).
+exports.sendOwnerNotification = async (userId, subject, text) => {
+    const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM, EMAIL_FROM_NAME } = process.env;
+    if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !EMAIL_FROM) return false;
+    const owner = await User.findById(userId).select('email');
+    if (!owner?.email) return false;
+    const port = Number(SMTP_PORT);
+    const transporter = nodemailer.createTransport({
+        host: SMTP_HOST, port, secure: port === 465, requireTLS: port !== 465,
+        auth: { user: SMTP_USER, pass: SMTP_PASS },
+    });
+    await transporter.sendMail({
+        from: EMAIL_FROM_NAME ? `"${EMAIL_FROM_NAME}" <${EMAIL_FROM}>` : EMAIL_FROM,
+        to: owner.email,
+        subject,
+        text,
+    });
+    return true;
+};
+
+// @desc    Record a client viewing a shared invoice and email the owner (24h cooldown)
+// @route   POST /api/invoices/share/:id/:token/view
+// @access  Public (verified by signed share token)
+exports.recordSharedView = async (req, res) => {
+    try {
+        const { id, token } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id) || !verifyShareToken(id, token)) {
+            return res.status(403).json({ message: 'Invalid or expired share link' });
+        }
+        const invoice = await Invoice.findById(id);
+        if (!invoice) return res.status(404).json({ message: 'Invoice not found' });
+
+        const now = new Date();
+        const shouldNotify = !invoice.lastViewedAt || (now.getTime() - new Date(invoice.lastViewedAt).getTime() > 24 * 60 * 60 * 1000);
+        const nextCount = (Number(invoice.viewCount) || 0) + 1;
+
+        await Invoice.findByIdAndUpdate(invoice._id, {
+            $set: { lastViewedAt: now },
+            $inc: { viewCount: 1 },
+        });
+
+        if (shouldNotify) {
+            try {
+                await exports.sendOwnerNotification(
+                    invoice.user,
+                    `Invoice ${invoice.invoiceNumber} was viewed`,
+                    `${invoice.billingTo?.clientName || 'A client'} opened invoice #${invoice.invoiceNumber} ($${formatMoney(invoice.total)}) via the shared link.\n\nView invoice: ${buildShareUrl(invoice._id.toString())}\n\nNote: you receive at most one view email per invoice every 24 hours.`
+                );
+            } catch (mailErr) {
+                console.error('Owner view notification failed:', mailErr.message);
+            }
+        }
+        return res.json({ ok: true, viewCount: nextCount });
+    } catch (error) {
+        console.error('Record shared view error:', error);
+        return res.status(500).json({ message: 'Server error' });
+    }
 };
 
 // @desc    Email an invoice with its public share link to the client

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import moment from 'moment';
@@ -21,6 +21,7 @@ const ShareInvoicePage = () => {
   const { loading: downloadingPdf, run: runDownloadPdf } = useAsyncAction();
   const { loading: paying, run: runPay } = useAsyncAction();
   const justPaid = new URLSearchParams(window.location.search).get('paid') === '1';
+  const viewRecorded = useRef(false);
 
   useEffect(() => {
     const fetchSharedInvoice = async () => {
@@ -32,6 +33,14 @@ const ShareInvoicePage = () => {
           { timeout: 30000 }
         );
         setInvoice(response.data);
+        if (!viewRecorded.current) {
+          viewRecorded.current = true;
+          axios.post(
+            `${API_BASE_URL}/${API_PATHS.INVOICE.RECORD_SHARE_VIEW(id, token)}`,
+            {},
+            { timeout: 10000 }
+          ).catch(() => { /* view tracking is best-effort */ });
+        }
       } catch (err) {
         console.error('Error loading shared invoice:', err);
         const status = err.response?.status;

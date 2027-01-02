@@ -39,8 +39,8 @@ export const FEATURE_PAGES = {
         body: 'Each invoice has an HMAC-signed URL containing a unique token. Only someone with that link can view the invoice, and the token stays valid even if you later edit the invoice.',
       },
       {
-        heading: 'Client view',
-        body: 'The public invoice page shows status, paid date, a Print button, a Download PDF button, and — when enabled — a Pay Online button.',
+        heading: 'Client view & notifications',
+        body: 'The public invoice page shows status, paid date, a Print button, a Download PDF button, and — when enabled — a Pay Online button. When a client opens the link, you receive an owner notification (at most once per invoice every 24 hours) and can see the view count in Invoice Detail.',
       },
     ],
     planNote: 'PDF download and shareable links are available on every plan. Free PDFs carry an AI Invoice App watermark; Pro and Business can upload their own logo and remove it.',

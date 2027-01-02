@@ -22,6 +22,7 @@ export const API_PATHS = {
         SEND_REMINDER: (id) => `api/invoices/${id}/remind`,
         SHARE_INVOICE: (id, token) => `api/invoices/share/${id}/${token}`,
         PAY_SHARED_INVOICE: (id, token) => `api/invoices/share/${id}/${token}/pay`,
+        RECORD_SHARE_VIEW: (id, token) => `api/invoices/share/${id}/${token}/view`,
     },
     AI: {
         PARSE_INVOICE_TEXT: `api/ai/parse-invoice`,

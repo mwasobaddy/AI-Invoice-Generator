@@ -338,6 +338,12 @@ const InvoiceDetail = () => {
               >
                 {invoice.status === 'paid' ? 'Paid' : 'Unpaid'}
               </span>
+              {invoice.viewCount > 0 && (
+                <p className="mt-2 text-xs text-gray-500 print:hidden">
+                  Viewed {invoice.viewCount} time{invoice.viewCount === 1 ? '' : 's'}
+                  {invoice.lastViewedAt ? ` · last ${moment(invoice.lastViewedAt).format('DD/MM/YYYY')}` : ''}
+                </p>
+              )}
               {invoice.paidAt && (
                 <p className="mt-2 text-xs text-emerald-700 print:hidden">
                   Paid on {moment(invoice.paidAt).format('DD/MM/YYYY')}
