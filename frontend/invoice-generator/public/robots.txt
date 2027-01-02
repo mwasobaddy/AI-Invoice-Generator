@@ -8,5 +8,6 @@ Disallow: /recurring
 Disallow: /profile
 Disallow: /billing
 Disallow: /share/
+Disallow: /admin
 
 Sitemap: https://ai-invoice-generator-ddxr.vercel.app/sitemap.xml

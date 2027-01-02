@@ -4,7 +4,7 @@ import { SEO_ROUTES } from '../utils/seoMeta';
 
 const EXCLUDED_PREFIXES = [
   '/auth/', '/dashboard', '/invoices', '/clients',
-  '/recurring', '/profile', '/billing', '/share/',
+  '/recurring', '/profile', '/billing', '/share/', '/admin',
 ];
 
 // Client-side title/robots sync for SPA navigation. Indexable pages already

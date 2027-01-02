@@ -13,6 +13,7 @@ const aiRoutes = require('./routes/aiRoutes');
 const billingRoutes = require('./routes/billingRoutes');
 const clientRoutes = require('./routes/clientRoutes');
 const recurringRoutes = require('./routes/recurringRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 
@@ -60,6 +61,7 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/billing', billingRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/recurring', recurringRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Daily cron (Vercel Hobby allows 1 cron/day): pings Atlas to prevent free-tier
 // auto-pause AND processes automated overdue reminders for Pro/Business accounts.

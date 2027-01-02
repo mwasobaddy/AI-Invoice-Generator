@@ -45,5 +45,12 @@ export const API_PATHS = {
         CREATE: `api/recurring`,
         UPDATE: (id) => `api/recurring/${id}`,
         DELETE: (id) => `api/recurring/${id}`,
+    },
+    ADMIN: {
+        OVERVIEW: `api/admin/overview`,
+        USERS: `api/admin/users`,
+        SET_PLAN: (id) => `api/admin/users/${id}/plan`,
+        RESET_USAGE: (id) => `api/admin/users/${id}/reset-usage`,
+        AUDIT: `api/admin/audit`,
     }
 };

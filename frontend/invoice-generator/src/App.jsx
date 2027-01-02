@@ -27,6 +27,7 @@ import BillingPage from './pages/Billing/BillingPage';
 import ClientsPage from './pages/Clients/ClientsPage';
 import ClientDetailPage from './pages/Clients/ClientDetailPage';
 import RecurringPage from './pages/Recurring/RecurringPage';
+import AdminPage from './pages/Admin/AdminPage';
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext';
 import { PageMeta } from './hooks/usePageMeta';
@@ -68,6 +69,7 @@ export const AppRoutes = () => (
             <Route path="clients" element={<ClientsPage />} />
             <Route path="clients/:id" element={<ClientDetailPage />} />
             <Route path="recurring" element={<RecurringPage />} />
+            <Route path="admin" element={<AdminPage />} />
           </Route>
 
           {/* Catch all Routes */}
